@@ -265,10 +265,12 @@ export default function WorkGallery() {
       const vw = window.innerWidth;
       const sh = stageRef.current?.clientHeight ?? 700;
       const mobile = vw < 760;
-      const ratio = mobile ? 0.82 : 0.625;
-      let cw = mobile ? vw * 0.8 : Math.min(880, Math.max(420, vw * 0.5));
+      // Cards keep the artwork's own shape (16:10) at every size, so the
+      // whole image always shows and nothing is cropped.
+      const ratio = 0.625;
+      let cw = mobile ? vw * 0.7 : Math.min(680, Math.max(340, vw * 0.38));
       let ch = cw * ratio;
-      const maxH = sh * 0.56;
+      const maxH = sh * (mobile ? 0.36 : 0.46);
       if (ch > maxH) {
         ch = maxH;
         cw = ch / ratio;

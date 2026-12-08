@@ -169,6 +169,10 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
   let H = 1;
 
   gl.disable(gl.DEPTH_TEST);
+  // Cards that curve past the edge would show their back (mirrored); skip it.
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.frontFace(gl.CCW);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
