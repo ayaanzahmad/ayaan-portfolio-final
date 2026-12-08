@@ -60,8 +60,12 @@ export default function Stage() {
   }, []);
 
   const writeHash = useCallback((hash: string) => {
-    const url = window.location.pathname + window.location.search + hash;
-    window.history.replaceState(null, "", url);
+    try {
+      const url = window.location.pathname + window.location.search + hash;
+      window.history.replaceState(null, "", url);
+    } catch {
+      /* some embedded contexts forbid it; the view still changes */
+    }
   }, []);
 
   const changeView = (next: View) => {
