@@ -53,7 +53,7 @@ export default function Experience() {
                     <span
                       className={
                         "xp-logo" +
-                        (x.logo ? (x.logo.kind === "tile" ? " is-tile" : " is-wordmark") : "")
+                        (x.logo ? ` is-${x.logo.kind}` : "")
                       }
                       style={x.logo?.background ? { background: x.logo.background } : undefined}
                       aria-hidden="true"
