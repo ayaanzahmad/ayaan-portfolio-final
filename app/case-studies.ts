@@ -151,15 +151,15 @@ export const caseStudies: Record<string, CaseStudy> = {
     sections: [
       {
         title: "A coherent visual identity",
-        body: "The portfolio uses cream, deep green, and gold, with expressive serif typography and a laurel monogram. The design brings several kinds of work together while giving each project room for its own context and visual presentation.",
+        body: "The portfolio is a black stage with four corner labels and one idea at a time. Space Grotesk carries the interface, and each project gets a single accent colour, so six very different kinds of work read as one collection.",
       },
       {
         title: "Movement with a purpose",
-        body: "A staged opening, scroll reveals, and an interactive project collection guide attention through the page. The project library offers category filters and direct access to each case study; reduced-motion preferences simplify animation.",
+        body: "Projects hang in a curved 3D gallery you can drag, scroll, or step through with the arrow keys, with a plain typographic index and an experience view one click away. Reduced-motion preferences switch the animation off.",
       },
       {
         title: "Built to be explored",
-        body: "Next.js, React, and TypeScript support the site, with responsive layouts and dedicated project pages. Prominent external links make it easy to move from a case study to a public website or source repository.",
+        body: "Next.js, React, and TypeScript support the site, with responsive layouts, keyboard access, visible focus states, and dedicated project pages. The gallery is plain CSS 3D, so there are no heavy graphics libraries to load.",
       },
     ],
     facts: [

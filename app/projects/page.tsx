@@ -1,18 +1,32 @@
-import { Header, Footer, ProjectGrid } from "@/components/Portfolio";
+import Link from "next/link";
+import { projects } from "@/app/data";
+import PageChrome from "@/components/PageChrome";
+
+export const metadata = {
+  title: "All work — Ayaan Ahmad",
+  description: "Software, systems, and operations projects by Ayaan Ahmad.",
+};
+
 export default function Projects() {
   return (
     <>
-      <Header />
-      <main id="main" className="wrap section archive">
-        <span className="eyebrow">The project collection</span>
-        <h1>
-          Ideas, put <em>into practice.</em>
+      <PageChrome />
+      <main
+        id="main"
+        className="stage"
+        style={{ display: "grid", placeItems: "center", padding: "90px var(--pad)" }}
+      >
+        <h1 style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>
+          All work
         </h1>
-        <ProjectGrid />
+        <ul className="index-list">
+          {projects.map((p) => (
+            <li key={p.id}>
+              <Link href={`/projects/${p.id}`}>{p.title}</Link>
+            </li>
+          ))}
+        </ul>
       </main>
-      <div className="wrap">
-        <Footer />
-      </div>
     </>
   );
 }

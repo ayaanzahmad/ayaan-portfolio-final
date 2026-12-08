@@ -96,8 +96,8 @@ export const projects: Project[] = [
     description:
       "An editorial portfolio bringing software, infrastructure, and operations into one coherent story.",
     fullDescription:
-      "This portfolio is built with Next.js, React, and TypeScript. Its cream-and-gold visual language combines expressive serif typography with structured layouts and restrained motion.\n\nThe design prioritizes readable content, responsive navigation, keyboard access, and support for reduced motion. Project pages provide context without hiding the work behind decorative interactions.",
-    tech: ["Next.js", "React", "TypeScript", "CSS"],
+      "This portfolio is built with Next.js, React, and TypeScript. Its black-stage design pairs a curved 3D project gallery with plain typographic indexes and restrained motion.\n\nThe design prioritizes readable content, keyboard access, and support for reduced motion. Project pages provide context without hiding the work behind decorative interactions.",
+    tech: ["Next.js", "React", "TypeScript", "CSS 3D"],
     detailedTech: [],
     link: "https://github.com/ayaanzahmad/ayaan-portfolio-final",
   },

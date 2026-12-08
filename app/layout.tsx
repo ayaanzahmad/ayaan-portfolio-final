@@ -1,31 +1,35 @@
-import type { Metadata } from "next";
-import RouteScrollReset from "@/components/RouteScrollReset";
-import { Cormorant_Garamond, Manrope } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Archivo, Space_Grotesk } from "next/font/google";
 import "./globals.css";
-import "./editorial.css";
-const serif = Cormorant_Garamond({
+
+const grotesk = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-serif",
+  variable: "--font-grotesk",
+  display: "swap",
 });
-const sans = Manrope({ subsets: ["latin"], variable: "--font-sans" });
+const archivo = Archivo({
+  subsets: ["latin"],
+  variable: "--font-archivo",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Ayaan Ahmad — Software, Systems & Operations",
   description:
     "Computer science student at Georgia State building software, administering systems, and connecting technology with operations. Interested in technology and IP law.",
 };
+
+export const viewport: Viewport = {
+  themeColor: "#000000",
+  colorScheme: "dark",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${serif.variable} ${sans.variable}`}>
-        <RouteScrollReset />
-        <a className="skip-link" href="#main">
-          Skip to content
-        </a>
-        {children}
-      </body>
+    <html lang="en" className={`${grotesk.variable} ${archivo.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }

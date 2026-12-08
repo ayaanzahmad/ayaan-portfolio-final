@@ -1,4 +1,5 @@
-import Portfolio from "@/components/Portfolio";
+import Stage from "@/components/Stage";
+
 export default function Home() {
-  return <Portfolio />;
+  return <Stage />;
 }
