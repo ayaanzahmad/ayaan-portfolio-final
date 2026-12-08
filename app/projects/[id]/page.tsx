@@ -27,7 +27,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   return (
     <div id="page">
-      <Corners home={false} />
+      <Corners page="project" />
       <main id="main" className="project-page">
         <article className="project-sheet">
           <ProjectBody

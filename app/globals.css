@@ -370,7 +370,27 @@ img {
 .g-card:focus-visible {
   outline: none;
 }
-.g-card:focus-visible .g-strip {
+.g-card:focus-visible .g-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.g-hits {
+  position: absolute;
+  inset: 0;
+}
+.g-hit {
+  display: block;
+  border-radius: 16px;
+  cursor: pointer;
+}
+.g-hit:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 6px;
+}
+.g-strip {
   box-shadow: inset 0 3px 0 #fff, inset 0 -3px 0 #fff;
 }
 .g-strip {
@@ -838,9 +858,6 @@ img {
 
 /* ── About-me sections under the gallery ─────────────────── */
 
-.about {
-  border-top: 1px solid var(--line);
-}
 .block {
   padding: clamp(80px, 11vw, 150px) 0;
 }
@@ -1045,6 +1062,38 @@ img {
 .xp-link {
   margin-left: 22px;
   margin-top: 6px;
+}
+
+/* About page */
+.about-page {
+  padding-top: clamp(40px, 6vw, 80px);
+}
+.about-actions {
+  margin-top: clamp(28px, 4vw, 44px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 26px;
+}
+.pill-light {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 500;
+  transition: transform 0.3s var(--ease), background 0.3s var(--ease);
+}
+.pill-light:hover {
+  background: #fff;
+  transform: translateY(-2px);
+}
+.corner [aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
 /* Contact */

@@ -14,15 +14,25 @@ import { caseStudies } from "@/app/case-studies";
 import ProjectBody from "./ProjectBody";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Close } from "./Icons";
 import { getScroller } from "@/lib/smooth";
+import {
+  createRenderer,
+  paintCard,
+  project,
+  type Renderer,
+} from "./galleryRenderer";
 
 /*
  * The curved gallery.
  *
- * Every card sits on the inside of one big cylinder. Each card is cut into
- * K vertical strips, and every strip is placed on the cylinder on its own, so
- * the card itself curves. A small physics loop eases the gallery towards its
- * target position; while it moves, the cylinder tightens and the strips
- * stretch in a wave, so the cards bend with speed and settle when they stop.
+ * Every card sits on the inside of one big cylinder, so the cards curve. A
+ * small physics loop eases the gallery towards its target position; while it
+ * moves the cylinder tightens and the cards stretch in a wave, so they bend
+ * with speed and settle when they stop. Under the cursor a soft bulge follows
+ * the pointer with a little lag (the "dip").
+ *
+ * Cards are drawn with WebGL (galleryRenderer.ts). Transparent links sit on
+ * top of each card for clicks, focus and screen readers. Without WebGL the
+ * cards fall back to CSS 3D strips.
  *
  * Clicking the centre card grows it into a panel (a FLIP animation from the
  * card's on-screen box). Close it with the × button, Escape, a click outside,
@@ -73,6 +83,11 @@ export default function WorkGallery() {
   const ringRef = useRef<HTMLDivElement>(null);
   const cardEls = useRef<(HTMLAnchorElement | null)[]>([]);
   const strips = useRef<(HTMLDivElement | null)[][]>(projects.map(() => []));
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glRef = useRef<Renderer | null>(null);
+  const [useGL, setUseGL] = useState(false);
+  const stageSize = useRef({ W: 1280, H: 800 });
+  const lifted = useRef<number | null>(null);
 
   const [size, setSize] = useState({ cw: 620, ch: 384 });
   const sizeRef = useRef(size);
@@ -95,7 +110,21 @@ export default function WorkGallery() {
     drag: null as Drag | null,
     lastMoved: false,
     wheelTimer: 0 as ReturnType<typeof setTimeout> | 0,
+    // cursor bulge
+    dip: 0,
+    dipT: 0,
+    dipIdx: -1,
+    mx: 0.5,
+    my: 0.5,
+    mxT: 0.5,
+    myT: 0.5,
   });
+
+  const geometry = () => {
+    const { cw, ch } = sizeRef.current;
+    const { W, H } = stageSize.current;
+    return { cw, ch, R: cw * 1.6, spacing: cw * 1.05, W, H };
+  };
 
   /* ── Physics loop ─────────────────────────────────────── */
 
@@ -103,8 +132,7 @@ export default function WorkGallery() {
   frameRef.current = () => {
     const s = sim.current;
     const { cw } = sizeRef.current;
-    const spacing = cw * 1.06;
-    const R0 = cw * 2.1;
+    const geo = geometry();
 
     const ease = s.reduced ? 1 : s.drag ? 0.3 : 0.075;
     s.x += (s.target - s.x) * ease;
@@ -113,31 +141,81 @@ export default function WorkGallery() {
     s.prevX = s.x;
     s.v += (v - s.v) * 0.25;
     s.hover += (s.hoverT - s.hover) * 0.14;
+    s.dip += (s.dipT - s.dip) * 0.09;
+    s.mx += (s.mxT - s.mx) * 0.16;
+    s.my += (s.myT - s.my) * 0.16;
 
     const speed = s.reduced ? 0 : Math.min(Math.abs(s.v) * 16, 1);
-    const R = R0 / (1 + speed * 1.15);
-    if (ringRef.current) ringRef.current.style.transform = `translateZ(${R.toFixed(1)}px)`;
-
+    const R = geo.R / (1 + speed * 1.1);
     const nearest = mod(Math.round(s.x));
-    for (let i = 0; i < N; i++) {
-      const off = wrap(i - s.x);
-      const visible = Math.abs(off) < 2.45;
-      const lift = i === nearest ? s.hover * 26 : 0;
-      const dim = Math.min(Math.max(Math.abs(off) - 0.5, 0), 1.7);
-      const row = strips.current[i];
-      for (let j = 0; j < K; j++) {
-        const el = row[j];
-        if (!el) continue;
-        if (!visible) {
-          el.style.visibility = "hidden";
-          continue;
+    const offs = projects.map((_, i) => wrap(i - s.x));
+    const dimOf = (off: number) => Math.min(Math.max(Math.abs(off) - 0.5, 0), 1.7) * 0.42;
+
+    const gl = glRef.current;
+    if (gl) {
+      gl.draw({
+        cw,
+        ch: geo.ch,
+        R,
+        spacing: geo.spacing,
+        speed,
+        phase: s.x * 2.2,
+        cards: offs.map((off, i) => ({
+          off,
+          dim: dimOf(off),
+          hidden: Math.abs(off) > 2.45 || lifted.current === i,
+          dip: i === s.dipIdx ? s.dip : 0,
+          mouse: [s.mx, s.my],
+        })),
+      });
+      // Keep each card's invisible link over the card on screen.
+      const g = { ...geo, R };
+      offs.forEach((off, i) => {
+        const el = cardEls.current[i];
+        if (!el) return;
+        if (Math.abs(off) > 2.2) {
+          el.style.display = "none";
+          return;
         }
-        el.style.visibility = "";
-        const u = (j + 0.5) / K - 0.5;
-        const theta = (off * spacing + u * cw) / R;
-        const wave = 1 + speed * 0.065 * Math.cos(u * Math.PI * 2 + s.x * 2.2);
-        el.style.transform = `rotateY(${(-theta).toFixed(4)}rad) translateZ(${(-R + lift).toFixed(1)}px) scaleY(${wave.toFixed(4)})`;
-        el.style.setProperty("--dim", (dim * 0.42).toFixed(3));
+        let l = Infinity,
+          t = Infinity,
+          r = -Infinity,
+          b = -Infinity;
+        for (const uu of [0, 0.25, 0.5, 0.75, 1])
+          for (const vv of [0, 1]) {
+            const q = project(off, uu, vv, g);
+            l = Math.min(l, q.x);
+            r = Math.max(r, q.x);
+            t = Math.min(t, q.y);
+            b = Math.max(b, q.y);
+          }
+        el.style.display = "";
+        el.style.transform = `translate(${l.toFixed(1)}px, ${t.toFixed(1)}px)`;
+        el.style.width = `${(r - l).toFixed(1)}px`;
+        el.style.height = `${(b - t).toFixed(1)}px`;
+        el.style.zIndex = String(10 - Math.round(Math.abs(off) * 2));
+      });
+    } else {
+      if (ringRef.current) ringRef.current.style.transform = `translateZ(${R.toFixed(1)}px)`;
+      for (let i = 0; i < N; i++) {
+        const off = offs[i];
+        const visible = Math.abs(off) < 2.45;
+        const lift = i === nearest ? s.hover * 26 : 0;
+        const row = strips.current[i];
+        for (let j = 0; j < K; j++) {
+          const el = row[j];
+          if (!el) continue;
+          if (!visible) {
+            el.style.visibility = "hidden";
+            continue;
+          }
+          el.style.visibility = "";
+          const u = (j + 0.5) / K - 0.5;
+          const theta = (off * geo.spacing + u * cw) / R;
+          const wave = 1 + speed * 0.065 * Math.cos(u * Math.PI * 2 + s.x * 2.2);
+          el.style.transform = `rotateY(${(-theta).toFixed(4)}rad) translateZ(${(-R + lift).toFixed(1)}px) scaleY(${wave.toFixed(4)})`;
+          el.style.setProperty("--dim", dimOf(off).toFixed(3));
+        }
       }
     }
 
@@ -150,7 +228,9 @@ export default function WorkGallery() {
       !!s.drag ||
       Math.abs(s.target - s.x) > 0.0004 ||
       Math.abs(s.v) > 0.0002 ||
-      Math.abs(s.hoverT - s.hover) > 0.002;
+      Math.abs(s.hoverT - s.hover) > 0.002 ||
+      Math.abs(s.dipT - s.dip) > 0.002 ||
+      Math.abs(s.mxT - s.mx) + Math.abs(s.myT - s.my) > 0.002;
     s.raf = moving ? requestAnimationFrame(() => frameRef.current()) : 0;
   };
 
@@ -194,6 +274,9 @@ export default function WorkGallery() {
         cw = ch / ratio;
       }
       setSize({ cw: Math.round(cw), ch: Math.round(ch) });
+      const W = stageRef.current?.clientWidth ?? vw;
+      stageSize.current = { W, H: sh };
+      glRef.current?.resize(W, sh, Math.min(2, window.devicePixelRatio || 1));
     };
     measure();
     window.addEventListener("resize", measure);
@@ -203,6 +286,124 @@ export default function WorkGallery() {
   useEffect(() => {
     kick();
   }, [size, kick]);
+
+  // Start WebGL if the browser has it; otherwise keep the CSS fallback.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const r = createRenderer(canvas, N);
+    if (!r) return;
+    glRef.current = r;
+    const { W, H } = stageSize.current;
+    r.resize(W, H, Math.min(2, window.devicePixelRatio || 1));
+    setUseGL(true);
+    kick();
+    return () => {
+      r.destroy();
+      glRef.current = null;
+    };
+  }, [kick]);
+
+  // Paint each card (art + label) into a texture. Repaint when cards resize.
+  const images = useRef<(HTMLImageElement | null)[]>([]);
+  useEffect(() => {
+    if (!useGL) return;
+    let cancelled = false;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const font = getComputedStyle(document.body).fontFamily || "sans-serif";
+    const tw = Math.min(1800, Math.round(size.cw * dpr));
+    const th = Math.round((tw * size.ch) / size.cw);
+    const paint = (i: number) => {
+      const r = glRef.current;
+      if (!r || cancelled) return;
+      const p = projects[i];
+      const c = document.createElement("canvas");
+      paintCard(c, {
+        width: tw,
+        height: th,
+        image: images.current[i],
+        logo: p.artKind === "logo",
+        background: p.artBackground,
+        title: p.title,
+        role: p.role,
+        font,
+      });
+      r.setTexture(i, c);
+      kick();
+    };
+    const ready = (document as Document & { fonts?: FontFaceSet }).fonts?.ready ?? Promise.resolve();
+    ready.then(() => {
+      projects.forEach((p, i) => {
+        const have = images.current[i];
+        if (have && have.complete) return paint(i);
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          images.current[i] = img;
+          paint(i);
+        };
+        img.onerror = () => paint(i);
+        img.src = p.art;
+        images.current[i] = img;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [useGL, size, kick]);
+
+  // Where is the pointer on the cards? Drives the cursor bulge.
+  const hitAt = (sx: number, sy: number) => {
+    const g = geometry();
+    const s = sim.current;
+    const order = projects
+      .map((_, i) => ({ i, off: wrap(i - s.x) }))
+      .filter((c) => Math.abs(c.off) < 2.2 && lifted.current !== c.i)
+      .sort((a, b) => Math.abs(a.off) - Math.abs(b.off));
+    for (const { i, off } of order) {
+      const x0 = project(off, 0, 0.5, g).x;
+      const x1 = project(off, 1, 0.5, g).x;
+      if (sx < Math.min(x0, x1) || sx > Math.max(x0, x1)) continue;
+      let lo = 0,
+        hi = 1;
+      for (let k = 0; k < 22; k++) {
+        const mid = (lo + hi) / 2;
+        if (project(off, mid, 0.5, g).x < sx) lo = mid;
+        else hi = mid;
+      }
+      const u = (lo + hi) / 2;
+      const top = project(off, u, 0, g).y;
+      const bottom = project(off, u, 1, g).y;
+      if (sy < top || sy > bottom) continue;
+      return { i, u, v: (sy - top) / (bottom - top) };
+    }
+    return null;
+  };
+
+  const onStageMove = (e: React.PointerEvent) => {
+    const s = sim.current;
+    if (!glRef.current || s.reduced || e.pointerType !== "mouse" || s.drag) return;
+    const rect = stageRef.current!.getBoundingClientRect();
+    const hit = hitAt(e.clientX - rect.left, e.clientY - rect.top);
+    if (hit) {
+      if (hit.i !== s.dipIdx) {
+        s.dipIdx = hit.i;
+        s.dip = 0;
+        s.mx = hit.u;
+        s.my = hit.v;
+      }
+      s.mxT = hit.u;
+      s.myT = hit.v;
+      s.dipT = 1;
+    } else {
+      s.dipT = 0;
+    }
+    kick();
+  };
+  const onStageLeave = () => {
+    sim.current.dipT = 0;
+    kick();
+  };
 
   // The gallery sweeps in the first time it comes into view.
   useEffect(() => {
@@ -308,6 +509,27 @@ export default function WorkGallery() {
   const duration = () => (sim.current.reduced ? 1 : 850);
 
   const cardRect = (i: number): DOMRect | null => {
+    if (glRef.current) {
+      const g = { ...geometry() };
+      const off = wrap(i - sim.current.target);
+      if (Math.abs(off) > 2.2) return null;
+      const stage = stageRef.current!.getBoundingClientRect();
+      let l = Infinity,
+        t = Infinity,
+        r = -Infinity,
+        b = -Infinity;
+      for (const uu of [0, 0.5, 1])
+        for (const vv of [0, 1]) {
+          const q = project(off, uu, vv, g);
+          l = Math.min(l, q.x);
+          r = Math.max(r, q.x);
+          t = Math.min(t, q.y);
+          b = Math.max(b, q.y);
+        }
+      const rect = new DOMRect(stage.left + l, stage.top + t, r - l, b - t);
+      const onScreen = rect.bottom > 0 && rect.top < window.innerHeight;
+      return onScreen ? rect : null;
+    }
     const row = strips.current[i];
     let l = Infinity,
       t = Infinity,
@@ -390,6 +612,8 @@ export default function WorkGallery() {
     el.style.transform = `translate(${fr.left - to.left}px, ${fr.top - to.top}px) scale(${sx}, ${sy})`;
     el.style.borderRadius = `${18 / sx}px / ${18 / sy}px`;
     cardEls.current[openIdx]?.classList.add("is-lifted");
+    lifted.current = openIdx;
+    kick();
     el.getBoundingClientRect();
     const d = duration();
     requestAnimationFrame(() => {
@@ -426,6 +650,8 @@ export default function WorkGallery() {
     if (!target) el.style.opacity = "0";
     setTimeout(() => {
       cardEls.current[i]?.classList.remove("is-lifted");
+      lifted.current = null;
+      kick();
       setOpenIdx(null);
       setPhase("idle");
       lock(false);
@@ -456,6 +682,7 @@ export default function WorkGallery() {
         () => {
           cardEls.current[i]?.classList.remove("is-lifted");
           cardEls.current[next]?.classList.add("is-lifted");
+          lifted.current = next;
           setOpenIdx(next);
           goTo(next);
           setHash(projects[next].id, false);
@@ -527,6 +754,8 @@ export default function WorkGallery() {
       id="top"
       ref={stageRef}
       tabIndex={0}
+      onPointerMove={onStageMove}
+      onPointerLeave={onStageLeave}
       aria-roledescription="carousel"
       aria-label="Selected work. Use the left and right arrow keys to browse, Enter to open."
       onKeyDown={(e) => {
@@ -555,6 +784,42 @@ export default function WorkGallery() {
         aria-hidden={view === "full" || undefined}
       >
         <div className="g-floor" aria-hidden="true" />
+        <canvas className="g-canvas" ref={canvasRef} aria-hidden="true" />
+        {useGL ? (
+          <div className="g-hits">
+          {projects.map((p, i) => (
+            <a
+              key={p.id}
+              href={`/projects/${p.id}`}
+              className="g-card g-hit"
+              ref={(el) => {
+                cardEls.current[i] = el;
+              }}
+              tabIndex={i === active && view === "featured" ? 0 : -1}
+              aria-label={`${p.title}, ${p.role}. Open project.`}
+              draggable={false}
+              onPointerEnter={() => {
+                if (i === activeRef.current) {
+                  sim.current.hoverT = 1;
+                  kick();
+                }
+              }}
+              onPointerLeave={() => {
+                sim.current.hoverT = 0;
+                kick();
+              }}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                e.preventDefault();
+                if (sim.current.lastMoved) return;
+                if (i !== activeRef.current) goTo(i);
+                else openPanel(i);
+              }}
+            >
+            </a>
+          ))}
+          </div>
+        ) : (
         <div className="g-ring" ref={ringRef}>
           {projects.map((p, i) => (
             <a
@@ -601,6 +866,7 @@ export default function WorkGallery() {
             </a>
           ))}
         </div>
+        )}
       </div>
 
       {view === "full" && (

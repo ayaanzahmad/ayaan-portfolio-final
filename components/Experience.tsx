@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { experience } from "@/app/data";
 import { ArrowUpRight } from "./Icons";
 
@@ -75,16 +76,13 @@ export default function Experience() {
                           ))}
                         </ul>
                         {x.projectId && (
-                          <button
-                            type="button"
+                          <Link
                             className="ulink xp-link"
                             tabIndex={isOpen ? 0 : -1}
-                            onClick={() =>
-                              window.dispatchEvent(new CustomEvent("open-project", { detail: x.projectId }))
-                            }
+                            href={`/#project-${x.projectId}`}
                           >
                             See the project <ArrowUpRight />
-                          </button>
+                          </Link>
                         )}
                       </div>
                     </div>
