@@ -2,9 +2,10 @@
 
 Next.js (App Router) portfolio at ayaanahmad.org.
 
-The design is a black stage with four corner labels and a curved 3D project
-gallery (plain CSS 3D, no graphics library), a typographic "Full" index, an
-"Experience" view, and a profile sheet. Each project has its own page.
+The design keeps the original cream, ink, gold, and deep-green identity and
+section order (hero, profile, expertise, selected work, experience, contact),
+with smooth scrolling (Lenis), line-by-line reveals, and a curved 3D project
+gallery whose cards bend as they move and open into a panel.
 
 ## Quick start
 
@@ -18,8 +19,10 @@ npm run dev
 
 - `app/data.ts` — projects and work experience (edit text here)
 - `app/case-studies.ts` — the long-form story for each project page
-- `components/Stage.tsx` — the home page (gallery, index, experience, profile)
-- `components/ProjectFace.tsx` — project artwork and per-project accent colours
+- `app/page.tsx` — the home page and its section order
+- `components/WorkGallery.tsx` — the bending gallery and the project panel
+- `components/Experience.tsx` — the expandable experience list
+- `components/MotionRoot.tsx` — smooth scrolling, reveals, header behaviour
 - `app/globals.css` — all styling, tokens at the top
 
 ## Deploy

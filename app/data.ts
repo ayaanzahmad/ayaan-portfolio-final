@@ -1,34 +1,50 @@
 export interface Project {
   id: string;
+  number: string;
   title: string;
   subtitle: string;
+  category: "Software" | "Systems" | "Operations";
+  /** My role on the work, in my words. */
+  role: string;
+  period: string;
+  /** One sentence, first person: what I do here. */
   description: string;
-  fullDescription: string;
+  /** What I actually did. Shown on the card panel and the project page. */
+  highlights: string[];
   tech: string[];
-  detailedTech: { label: string; items: string }[];
   keyAchievement?: string;
   link?: string;
-  image?: string;
-  featured?: boolean;
-  category: string;
-  number: string;
+  linkLabel?: string;
+  /** Card artwork. */
+  art: string;
+  /** "logo" art is a brand mark on its own colour; "illustration" fills the card. */
+  artKind: "logo" | "illustration";
+  artBackground?: string;
 }
+
 export const projects: Project[] = [
   {
     id: "00",
     number: "01",
     title: "Cenvi",
-    subtitle: "Platform & operations",
+    subtitle: "Director of Operations · Full-stack development",
     category: "Software",
+    role: "Director of Operations / Full-stack development",
+    period: "May 2025 — Present",
     description:
-      "Connecting the software behind live events with the people and processes that make them happen.",
-    fullDescription:
-      "At Cenvi, I work across full-stack development and operations: translating organizer requirements into workflows, supporting payment processes, coordinating a 12-person team, and improving onboarding and client communication.\n\nThe platform has supported more than 20,000 ticket sales and $372,000 in transactions across Atlanta, New York, and Texas. My work connects technical delivery with the day-to-day needs of organizers and customers.",
+      "I run operations and build software for an event-technology platform serving Atlanta, New York, and Texas.",
+    highlights: [
+      "Coordinate technical and operational delivery with a 12-person team.",
+      "Connect product requirements, organizer onboarding, payment processes, CRM workflows, and client communication.",
+      "Supported a platform with 20,000+ ticket sales and $372K+ in transactions.",
+    ],
     tech: ["Full-stack development", "Payments", "CRM workflows"],
-    detailedTech: [],
     keyAchievement: "20,000+ ticket sales · $372K+ in transactions",
     link: "https://cenvi.events/",
-    featured: true,
+    linkLabel: "Visit Cenvi",
+    art: "/brands/cenvi.png",
+    artKind: "logo",
+    artBackground: "#3810a7",
   },
   {
     id: "04",
@@ -36,14 +52,19 @@ export const projects: Project[] = [
     title: "The Cisco lab",
     subtitle: "Self-directed infrastructure",
     category: "Systems",
+    role: "Builder & systems administrator",
+    period: "March 2022 — Present",
     description:
-      "A hands-on environment for virtualization, Windows and Linux administration, and network services.",
-    fullDescription:
-      "I built and administer a personal Cisco server environment with 48 CPU cores, 380 GB of RAM, and 4 TB of storage. The lab is my space to deploy services, investigate problems, and understand how infrastructure works in practice.\n\nMy work includes VMware ESXi and vCenter virtualization, Windows and Linux administration, Active Directory, DNS, and Cisco CIMC management. I also use the environment to explore local AI workloads.",
+      "I built and run my own Cisco virtualization lab to learn infrastructure hands-on.",
+    highlights: [
+      "Built and administer a Cisco server with 48 CPU cores, 380 GB of RAM, and 4 TB of storage.",
+      "Manage VMware ESXi and vCenter, Linux and Windows environments, Active Directory, DNS, and Cisco CIMC.",
+      "Deploy services, troubleshoot across layers, and run local AI workloads.",
+    ],
     tech: ["VMware", "Linux / Windows", "Active Directory", "DNS"],
-    detailedTech: [],
     keyAchievement: "48 cores · 380 GB RAM · 4 TB storage",
-    featured: true,
+    art: "/case-studies/04.svg",
+    artKind: "illustration",
   },
   {
     id: "dynamo",
@@ -51,41 +72,59 @@ export const projects: Project[] = [
     title: "AI evaluation tasks",
     subtitle: "Handshake AI · Project Dynamo",
     category: "Software",
+    role: "AI Trainer · Contract",
+    period: "May — August 2026",
     description:
-      "Building clear specifications and verifiable programming tasks to evaluate AI-generated solutions.",
-    fullDescription:
-      "As an AI Trainer at Handshake AI, I contributed to Project Dynamo by designing programming tasks with clear requirements, reference solutions, and automated verification.\n\nThe work drew on Python, C, Docker, and Linux, with attention to dependency analysis, workflow recovery, and performance testing. It strengthened how I translate an ambiguous problem into a specification that can be implemented and tested. Internal task code and evaluation materials are not included in this portfolio.",
+      "I designed verifiable programming tasks used to evaluate AI-generated code.",
+    highlights: [
+      "Designed programming tasks for Project Dynamo with clear specifications and reference solutions.",
+      "Built automated verification using Python, C, Docker, and Linux.",
+      "Defined failure cases through dependency analysis, workflow recovery, and performance testing.",
+    ],
     tech: ["Python / C", "Docker", "Linux", "Automated testing"],
-    detailedTech: [],
-    featured: true,
+    link: "https://joinhandshake.com/ai/",
+    linkLabel: "About Handshake AI",
+    art: "/case-studies/dynamo.svg",
+    artKind: "illustration",
   },
   {
-    id: "meticulous",
+    id: "better-care",
     number: "04",
-    title: "Better care operations",
-    subtitle: "Meticulous Health Solutions",
+    title: "Better Care Options",
+    subtitle: "Chief Operating Officer",
     category: "Operations",
+    role: "Chief Operating Officer",
+    period: "May 2026 — Present",
     description:
-      "Turning administrative and compliance requirements into usable workflows and clear documentation.",
-    fullDescription:
-      "At Meticulous Health Solutions, I develop administrative and compliance workflows covering referral intake, record retention, workforce screening, onboarding, and audit evidence.\n\nThe work spans more than 50 workflows and supports operations across four Georgia counties. I helped shorten onboarding and documentation cycles from approximately two months to 14 days, bringing structure to processes that affect staff and the people they serve.",
+      "I lead operations and compliance, turning complex requirements into procedures people can follow.",
+    highlights: [
+      "Designed and documented 50+ administrative and compliance workflows across four Georgia counties.",
+      "Cover referral intake, onboarding, record retention, workforce screening, and audit evidence.",
+      "Helped cut onboarding and documentation cycles from roughly two months to 14 days.",
+    ],
     tech: ["Process design", "Documentation", "Compliance", "Onboarding"],
-    detailedTech: [],
     keyAchievement: "50+ workflows · onboarding reduced to 14 days",
-    featured: true,
+    art: "/case-studies/better-care.svg",
+    artKind: "illustration",
   },
   {
     id: "03",
     number: "05",
     title: "Mini Jarvis",
-    subtitle: "Personal hardware project",
+    subtitle: "Embedded AI assistant",
     category: "Systems",
+    role: "Hardware & software builder",
+    period: "2024 — Present",
     description:
-      "Exploring the connection between voice interfaces, software, and the physical world.",
-    fullDescription:
-      "A Raspberry Pi project combining Python-based voice and LLM workflows with electronics and hardware integration. I use it to explore voice interaction, Home Assistant, and the practical challenges of connecting software to devices.\n\nThe project includes hands-on assembly, soldering, and iterative debugging across hardware and software.",
+      "I’m building a voice assistant that connects an LLM to real hardware.",
+    highlights: [
+      "Combine a Raspberry Pi, Python, and voice and LLM workflows with Home Assistant.",
+      "Do the electronics myself: assembly, soldering, and hardware integration.",
+      "Debug across layers, from voice input and software to the device and what it does.",
+    ],
     tech: ["Raspberry Pi", "Python", "Voice interfaces", "Home Assistant"],
-    detailedTech: [],
+    art: "/case-studies/03.svg",
+    artKind: "illustration",
   },
   {
     id: "05",
@@ -93,59 +132,108 @@ export const projects: Project[] = [
     title: "A personal digital home",
     subtitle: "Design & development",
     category: "Software",
+    role: "Designer & developer",
+    period: "Personal project",
     description:
-      "An editorial portfolio bringing software, infrastructure, and operations into one coherent story.",
-    fullDescription:
-      "This portfolio is built with Next.js, React, and TypeScript. Its black-stage design pairs a curved 3D project gallery with plain typographic indexes and restrained motion.\n\nThe design prioritizes readable content, keyboard access, and support for reduced motion. Project pages provide context without hiding the work behind decorative interactions.",
+      "I designed and built this portfolio in Next.js, React, and TypeScript.",
+    highlights: [
+      "Designed the cream, green, and gold identity and the curved project gallery.",
+      "Built the smooth scrolling, the bending gallery, and the project panels without a graphics library.",
+      "Kept it accessible: keyboard controls, visible focus, and reduced-motion support.",
+    ],
     tech: ["Next.js", "React", "TypeScript", "CSS 3D"],
-    detailedTech: [],
     link: "https://github.com/ayaanzahmad/ayaan-portfolio-final",
+    linkLabel: "Explore the source",
+    art: "/case-studies/05.svg",
+    artKind: "illustration",
   },
 ];
+
 export function getProject(id: string) {
   return projects.find((p) => p.id === id);
 }
-export const experience = [
+
+export interface Role {
+  company: string;
+  role: string;
+  date: string;
+  tag: string;
+  bullets: string[];
+  logo?: { src: string; kind: "tile" | "wordmark"; background?: string };
+  monogram: string;
+  projectId?: string;
+}
+
+export const experience: Role[] = [
   {
-    company: "Meticulous Health Solutions",
+    company: "Better Care Options",
     role: "Chief Operating Officer",
     date: "May 2026 — Present",
     tag: "Operations & compliance",
-    body: "Building 50+ administrative and compliance workflows across four Georgia counties. Helped reduce onboarding and documentation cycles from roughly two months to 14 days.",
+    monogram: "BC",
+    projectId: "better-care",
+    bullets: [
+      "Designed and documented 50+ administrative and compliance workflows covering referral intake, onboarding, record retention, workforce screening, and audit evidence across four Georgia counties.",
+      "Helped reduce onboarding and documentation cycles from roughly two months to 14 days by turning requirements into repeatable procedures, forms, and operational systems.",
+    ],
   },
   {
     company: "Cenvi",
     role: "Director of Operations · Full-stack development",
     date: "May 2025 — Present",
     tag: "Software & operations",
-    body: "Coordinating a 12-person team and connecting product delivery, organizer onboarding, payment workflows, and client support. The platform has supported 20,000+ ticket sales and $372K+ in transactions.",
+    monogram: "C",
+    logo: { src: "/brands/cenvi.png", kind: "tile", background: "#3810a7" },
+    projectId: "00",
+    bullets: [
+      "Coordinate technical and operational delivery with a 12-person team, connecting product requirements, organizer onboarding, payment processes, CRM workflows, and client communication.",
+      "Support an event-technology platform with 20,000+ ticket sales and $372K+ in transactions across Atlanta, New York, and Texas.",
+    ],
   },
   {
     company: "Handshake AI",
     role: "AI Trainer · Contract",
     date: "May 2026 — Aug 2026",
     tag: "AI evaluation",
-    body: "Designed programming tasks for Project Dynamo, including specifications, reference solutions, and automated verification using Python, C, Docker, and Linux.",
+    monogram: "H",
+    logo: { src: "/brands/handshake.svg", kind: "wordmark" },
+    projectId: "dynamo",
+    bullets: [
+      "Designed programming tasks for Project Dynamo, including specifications, reference solutions, and automated verification using Python, C, Docker, and Linux.",
+      "Defined expected behavior and failure cases so each AI-generated solution could be checked objectively.",
+    ],
   },
   {
     company: "Oakwin",
     role: "Software Engineering Intern",
     date: "Aug 2025 — Jan 2026",
     tag: "Software engineering",
-    body: "Developed Python automations and backend integrations for SaaS workflows, working with REST APIs, LLM-based content workflows, and multitenant systems.",
+    monogram: "O",
+    bullets: [
+      "Built Python SaaS automations and backend integrations across REST APIs, data processing, and LLM-based content workflows.",
+      "Translated requirements into testable behavior in a multitenant environment.",
+    ],
   },
   {
     company: "MIST",
     role: "Competitions Lead · Board member",
     date: "Aug 2024 — Jul 2025",
     tag: "Community leadership",
-    body: "Coordinated competition logistics for 800+ participants with approximately 50 volunteers and organizers, covering schedules, room allocation, judges, check-in, and scoring.",
+    monogram: "M",
+    bullets: [
+      "Coordinated schedules, judges, check-in, scoring, and logistics for 800+ participants.",
+      "Led roughly 50 volunteers and organizers through competition days.",
+    ],
   },
   {
     company: "CabbageSoup",
     role: "Software Development Intern",
     date: "Aug 2023 — May 2024",
     tag: "Software engineering",
-    body: "Worked on Python automation, AI and LLM pipeline experiments, and debugging across development workflows.",
+    monogram: "CS",
+    bullets: [
+      "Developed Python automation and explored AI and LLM pipelines.",
+      "Built experience debugging and delivering software in short iterations.",
+    ],
   },
 ];

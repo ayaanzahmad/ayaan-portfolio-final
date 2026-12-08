@@ -90,7 +90,7 @@ export const caseStudies: Record<string, CaseStudy> = {
     link: "https://joinhandshake.com/ai/",
     linkLabel: "About Handshake AI",
   },
-  meticulous: {
+  "better-care": {
     role: "Chief Operating Officer",
     period: "May 2026 — Present",
     caption:
@@ -99,7 +99,7 @@ export const caseStudies: Record<string, CaseStudy> = {
     sections: [
       {
         title: "Translating requirements into daily work",
-        body: "At Meticulous Health Solutions, I develop administrative and compliance workflows for referral intake, onboarding, record retention, workforce screening, governance, and audit evidence. The goal is to turn complex requirements into procedures people can actually follow.",
+        body: "At Better Care Options, I develop administrative and compliance workflows for referral intake, onboarding, record retention, workforce screening, governance, and audit evidence. The goal is to turn complex requirements into procedures people can actually follow.",
       },
       {
         title: "Building consistency",
@@ -115,8 +115,6 @@ export const caseStudies: Record<string, CaseStudy> = {
       { value: "14 days", label: "Onboarding & documentation" },
       { value: "4", label: "Georgia counties" },
     ],
-    link: "https://meticuloushs.org",
-    linkLabel: "Visit Meticulous",
   },
   "03": {
     role: "Hardware & software builder",
@@ -151,15 +149,15 @@ export const caseStudies: Record<string, CaseStudy> = {
     sections: [
       {
         title: "A coherent visual identity",
-        body: "The portfolio is a black stage with four corner labels and one idea at a time. Space Grotesk carries the interface, and each project gets a single accent colour, so six very different kinds of work read as one collection.",
+        body: "The portfolio keeps its cream, deep green, and gold palette, with Cormorant Garamond for display type and a laurel monogram. Each project gets its original illustration or brand mark, so very different kinds of work read as one collection.",
       },
       {
         title: "Movement with a purpose",
-        body: "Projects hang in a curved 3D gallery you can drag, scroll, or step through with the arrow keys, with a plain typographic index and an experience view one click away. Reduced-motion preferences switch the animation off.",
+        body: "Smooth scrolling and line-by-line reveals carry you through the page. Projects hang in a curved gallery that bends as it moves, keeps gliding after you let go, and opens each project into a panel you can close with one click or the Escape key.",
       },
       {
         title: "Built to be explored",
-        body: "Next.js, React, and TypeScript support the site, with responsive layouts, keyboard access, visible focus states, and dedicated project pages. The gallery is plain CSS 3D, so there are no heavy graphics libraries to load.",
+        body: "Next.js, React, and TypeScript support the site. The gallery is plain CSS 3D, so there is no heavy graphics library to load, and keyboard controls, visible focus states, and reduced-motion support are built in.",
       },
     ],
     facts: [
