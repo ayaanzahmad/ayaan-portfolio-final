@@ -14,6 +14,7 @@ import { caseStudies } from "@/app/case-studies";
 import ProjectBody from "./ProjectBody";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Close } from "./Icons";
 import { getScroller } from "@/lib/smooth";
+import { createStarfield } from "./starfield";
 import {
   createRenderer,
   paintCard,
@@ -84,6 +85,7 @@ export default function WorkGallery() {
   const cardEls = useRef<(HTMLAnchorElement | null)[]>([]);
   const strips = useRef<(HTMLDivElement | null)[][]>(projects.map(() => []));
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const starsRef = useRef<HTMLCanvasElement>(null);
   const glRef = useRef<Renderer | null>(null);
   const [useGL, setUseGL] = useState(false);
   const stageSize = useRef({ W: 1280, H: 800 });
@@ -160,6 +162,7 @@ export default function WorkGallery() {
         spacing: geo.spacing,
         speed,
         phase: s.x * 2.2,
+        time: s.reduced ? 0 : performance.now() / 1000,
         cards: offs.map((off, i) => ({
           off,
           dim: dimOf(off),
@@ -225,6 +228,7 @@ export default function WorkGallery() {
     }
 
     const moving =
+      (!!glRef.current && !s.reduced) || // WebGL cards keep breathing
       !!s.drag ||
       Math.abs(s.target - s.x) > 0.0004 ||
       Math.abs(s.v) > 0.0002 ||
@@ -305,6 +309,20 @@ export default function WorkGallery() {
       glRef.current = null;
     };
   }, [kick]);
+
+  // Twinkling stars behind the cards; they drift slightly as the gallery moves.
+  useEffect(() => {
+    const c = starsRef.current;
+    if (!c) return;
+    const sf = createStarfield(c, () => sim.current.x, sim.current.reduced);
+    const fit = () => sf.resize(c.clientWidth, c.clientHeight, Math.min(2, window.devicePixelRatio || 1));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => {
+      window.removeEventListener("resize", fit);
+      sf.destroy();
+    };
+  }, []);
 
   // Paint each card (art + label) into a texture. Repaint when cards resize.
   const images = useRef<(HTMLImageElement | null)[]>([]);
@@ -785,6 +803,7 @@ export default function WorkGallery() {
         onPointerDown={onPointerDown}
         aria-hidden={view === "full" || undefined}
       >
+        <canvas className="g-stars" ref={starsRef} aria-hidden="true" />
         <div className="g-floor" aria-hidden="true" />
         <canvas className="g-canvas" ref={canvasRef} aria-hidden="true" />
         {useGL ? (

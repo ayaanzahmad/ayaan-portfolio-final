@@ -373,6 +373,13 @@ img {
 .g-card:focus-visible .g-strip {
   box-shadow: inset 0 3px 0 #fff, inset 0 -3px 0 #fff;
 }
+.g-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
 .g-canvas {
   position: absolute;
   inset: 0;

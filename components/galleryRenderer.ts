@@ -27,6 +27,7 @@ export type Frame = {
   spacing: number;
   speed: number; // 0..1, from the gallery's velocity
   phase: number;
+  time: number; // seconds, drives the slow S-wave
   cards: CardDraw[];
 };
 
@@ -44,7 +45,7 @@ const VERT = `
 attribute vec2 aUv;
 uniform vec2 uView;
 uniform float uP, uYShift;
-uniform float uCw, uCh, uR, uSpacing, uOff, uSpeed, uPhase, uDip, uRadius;
+uniform float uCw, uCh, uR, uSpacing, uOff, uSpeed, uPhase, uDip, uRadius, uTime;
 uniform vec2 uMouse;
 varying vec2 vUv;
 varying float vBulge;
@@ -53,13 +54,15 @@ void main() {
   float u = aUv.x - 0.5;
   float lx = u * uCw;
   float ly = (0.5 - aUv.y) * uCh;
-  ly *= 1.0 + uSpeed * 0.075 * cos(u * 6.2831853 + uPhase);
+  // A gentle S along each card that slowly travels, stronger in motion.
+  float sw = sin(u * 5.3 + uOff * 1.7 + uTime * 0.35);
+  ly *= 1.0 + (0.035 + uSpeed * 0.075) * cos(u * 6.2831853 + uPhase + uTime * 0.25);
   float theta = (uOff * uSpacing + lx) / uR;
   vec3 radial = vec3(sin(theta), 0.0, -cos(theta));
   vec3 pos = vec3(uR * sin(theta), ly, uR * (1.0 - cos(theta)));
   vec2 d = (aUv - uMouse) * vec2(uCw / uCh, 1.0);
   float g = exp(-dot(d, d) / (uRadius * uRadius)) * uDip;
-  pos -= radial * (g * uCh * 0.34);
+  pos -= radial * (g * uCh * 0.34 + sw * uCh * (0.1 + uSpeed * 0.1));
   vBulge = g;
   float w = uP - pos.z;
   gl_Position = vec4(pos.x * 2.0 / uView.x * uP, pos.y * 2.0 / uView.y * uP + uYShift * w, 0.0, w);
@@ -156,6 +159,7 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
     phase: U("uPhase"),
     dip: U("uDip"),
     radius: U("uRadius"),
+    time: U("uTime"),
     mouse: U("uMouse"),
     lens: U("uLens"),
     dim: U("uDim"),
@@ -208,6 +212,7 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
       g.uniform1f(u.spacing, f.spacing);
       g.uniform1f(u.speed, f.speed);
       g.uniform1f(u.phase, f.phase);
+      g.uniform1f(u.time, f.time);
       g.uniform1f(u.radius, 0.36);
       g.uniform1f(u.corner, 16);
       g.uniform2f(u.size, f.cw, f.ch);
