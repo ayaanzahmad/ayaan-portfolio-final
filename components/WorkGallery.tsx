@@ -81,6 +81,7 @@ export default function WorkGallery() {
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
   const [dragging, setDragging] = useState(false);
+  const [view, setView] = useState<"featured" | "full">("featured");
 
   const sim = useRef({
     x: 0,
@@ -102,7 +103,7 @@ export default function WorkGallery() {
   frameRef.current = () => {
     const s = sim.current;
     const { cw } = sizeRef.current;
-    const spacing = cw * 1.07;
+    const spacing = cw * 1.06;
     const R0 = cw * 2.1;
 
     const ease = s.reduced ? 1 : s.drag ? 0.3 : 0.075;
@@ -136,7 +137,7 @@ export default function WorkGallery() {
         const theta = (off * spacing + u * cw) / R;
         const wave = 1 + speed * 0.065 * Math.cos(u * Math.PI * 2 + s.x * 2.2);
         el.style.transform = `rotateY(${(-theta).toFixed(4)}rad) translateZ(${(-R + lift).toFixed(1)}px) scaleY(${wave.toFixed(4)})`;
-        el.style.opacity = (1 - dim * 0.4).toFixed(3);
+        el.style.setProperty("--dim", (dim * 0.42).toFixed(3));
       }
     }
 
@@ -184,10 +185,10 @@ export default function WorkGallery() {
       const vw = window.innerWidth;
       const sh = stageRef.current?.clientHeight ?? 700;
       const mobile = vw < 760;
-      const ratio = mobile ? 1.1 : 0.62;
-      let cw = mobile ? vw * 0.74 : Math.min(660, Math.max(380, vw * 0.44));
+      const ratio = mobile ? 0.82 : 0.625;
+      let cw = mobile ? vw * 0.8 : Math.min(880, Math.max(420, vw * 0.5));
       let ch = cw * ratio;
-      const maxH = sh * (mobile ? 0.62 : 0.6);
+      const maxH = sh * 0.56;
       if (ch > maxH) {
         ch = maxH;
         cw = ch / ratio;
@@ -518,144 +519,129 @@ export default function WorkGallery() {
 
   const { cw, ch } = size;
   const sw = cw / K;
-  const current = projects[active];
   const open = openIdx !== null ? projects[openIdx] : null;
 
   return (
-    <section className="work" id="work" aria-labelledby="work-title">
-      <div className="wrap">
-        <div className="section-head">
-          <p className="eyebrow" data-fade>
-            02 / Selected work
-          </p>
-          <h2 className="display" id="work-title" data-reveal>
-            <span className="line">
-              <span style={{ ["--i" as string]: 0 }}>Built with intention.</span>
-            </span>
-            <span className="line">
-              <span style={{ ["--i" as string]: 1 }}>
-                <em>Grounded in practice.</em>
-              </span>
-            </span>
-          </h2>
-          <p className="lede" data-fade style={{ ["--i" as string]: 2 }}>
-            Professional work and personal projects, from event platforms to the server in my lab.
-            Drag, swipe, or use the arrows. Open a card to see what I did.
-          </p>
-        </div>
-      </div>
+    <section
+      className={view === "full" ? "stage is-index" : "stage"}
+      id="top"
+      ref={stageRef}
+      tabIndex={0}
+      aria-roledescription="carousel"
+      aria-label="Selected work. Use the left and right arrow keys to browse, Enter to open."
+      onKeyDown={(e) => {
+        if (view !== "featured") return;
+        if (e.target !== e.currentTarget && !(e.target as Element).classList.contains("g-card")) return;
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          step(1);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          step(-1);
+        } else if (e.key === "Enter" && e.target === e.currentTarget) {
+          openPanel(activeRef.current);
+        }
+      }}
+    >
+      <h1 className="sr-only">Ayaan Ahmad — software, systems and operations. Selected work.</h1>
+      <p className="g-intro label" aria-hidden="true">
+        Selected work · drag, swipe or use the arrow keys
+      </p>
 
       <div
-        className="g-stage"
-        ref={stageRef}
-        tabIndex={0}
-        role="region"
-        aria-roledescription="carousel"
-        aria-label="Selected work. Use the left and right arrow keys to browse, Enter to open."
-        onKeyDown={(e) => {
-          if (e.target !== e.currentTarget && !(e.target as Element).classList.contains("g-card")) return;
-          if (e.key === "ArrowRight") {
-            e.preventDefault();
-            step(1);
-          } else if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            step(-1);
-          } else if (e.key === "Enter" && e.target === e.currentTarget) {
-            openPanel(activeRef.current);
-          }
-        }}
+        className={dragging ? "g-viewport is-dragging" : "g-viewport"}
+        ref={viewRef}
+        onPointerDown={onPointerDown}
+        aria-hidden={view === "full" || undefined}
       >
-        <div
-          className={dragging ? "g-viewport is-dragging" : "g-viewport"}
-          ref={viewRef}
-          onPointerDown={onPointerDown}
-        >
-          <div className="g-floor" aria-hidden="true" />
-          <div className="g-ring" ref={ringRef}>
-            {projects.map((p, i) => (
-              <a
-                key={p.id}
-                href={`/projects/${p.id}`}
-                className="g-card"
-                ref={(el) => {
-                  cardEls.current[i] = el;
-                }}
-                tabIndex={i === active ? 0 : -1}
-                aria-label={`${p.title}, ${p.role}. Open project.`}
-                draggable={false}
-                onPointerEnter={() => {
-                  if (i === activeRef.current) {
-                    sim.current.hoverT = 1;
-                    kick();
-                  }
-                }}
-                onPointerLeave={() => {
-                  sim.current.hoverT = 0;
+        <div className="g-floor" aria-hidden="true" />
+        <div className="g-ring" ref={ringRef}>
+          {projects.map((p, i) => (
+            <a
+              key={p.id}
+              href={`/projects/${p.id}`}
+              className="g-card"
+              ref={(el) => {
+                cardEls.current[i] = el;
+              }}
+              tabIndex={i === active && view === "featured" ? 0 : -1}
+              aria-label={`${p.title}, ${p.role}. Open project.`}
+              draggable={false}
+              onPointerEnter={() => {
+                if (i === activeRef.current) {
+                  sim.current.hoverT = 1;
                   kick();
-                }}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-                  e.preventDefault();
-                  if (sim.current.lastMoved) return;
-                  if (i !== activeRef.current) goTo(i);
-                  else openPanel(i);
-                }}
-              >
-                {Array.from({ length: K }, (_, j) => (
-                  <div
-                    key={j}
-                    className="g-strip"
-                    aria-hidden="true"
-                    ref={(el) => {
-                      strips.current[i][j] = el;
-                    }}
-                    style={{
-                      width: sw + 0.8,
-                      height: ch,
-                      left: -sw / 2,
-                      top: -ch / 2,
-                    }}
-                  >
-                    <Face p={p} width={cw} height={ch} left={-j * sw} />
-                  </div>
-                ))}
-              </a>
-            ))}
-          </div>
-        </div>
-
-        <div className="g-caption wrap">
-          <div className="g-now swap" key={current.id} aria-live="polite">
-            <span className="count">
-              {current.number} / {String(N).padStart(2, "0")}
-            </span>
-            <strong>{current.title}</strong>
-            <span>{current.description}</span>
-          </div>
-          <div className="g-dots" role="group" aria-label="Choose a project">
-            {projects.map((p, i) => (
-              <button
-                key={p.id}
-                type="button"
-                aria-label={p.title}
-                aria-current={i === active}
-                onClick={() => goTo(i)}
-              >
-                <i />
-              </button>
-            ))}
-          </div>
-          <div className="g-controls">
-            <span className="g-hint">Drag to explore</span>
-            <button type="button" className="round" aria-label="Previous project" onClick={() => step(-1)}>
-              <ArrowLeft />
-            </button>
-            <button type="button" className="round" aria-label="Next project" onClick={() => step(1)}>
-              <ArrowRight />
-            </button>
-          </div>
+                }
+              }}
+              onPointerLeave={() => {
+                sim.current.hoverT = 0;
+                kick();
+              }}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+                e.preventDefault();
+                if (sim.current.lastMoved) return;
+                if (i !== activeRef.current) goTo(i);
+                else openPanel(i);
+              }}
+            >
+              {Array.from({ length: K }, (_, j) => (
+                <div
+                  key={j}
+                  className="g-strip"
+                  aria-hidden="true"
+                  ref={(el) => {
+                    strips.current[i][j] = el;
+                  }}
+                  style={{ width: sw + 2, height: ch, left: -sw / 2 - 1, top: -ch / 2 }}
+                >
+                  <Face p={p} width={cw} height={ch} left={-j * sw + 1} />
+                </div>
+              ))}
+            </a>
+          ))}
         </div>
       </div>
+
+      {view === "full" && (
+        <nav className="g-index" aria-label="All projects">
+          <ul>
+            {projects.map((p, i) => (
+              <li key={p.id} style={{ ["--i" as string]: i }}>
+                <button type="button" onClick={() => openPanel(i, false)}>
+                  {p.title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <div className="g-views label" role="group" aria-label="View">
+        <button type="button" aria-pressed={view === "featured"} onClick={() => setView("featured")}>
+          Featured
+        </button>
+        <span className="sep" aria-hidden="true">
+          /
+        </span>
+        <button type="button" aria-pressed={view === "full"} onClick={() => setView("full")}>
+          Full
+        </button>
+      </div>
+
+      {view === "featured" && (
+        <div className="g-hud">
+          <button type="button" className="round" aria-label="Previous project" onClick={() => step(-1)}>
+            <ArrowLeft />
+          </button>
+          <span className="g-count label" aria-live="polite">
+            {projects[active].number} / {String(N).padStart(2, "0")}
+          </span>
+          <button type="button" className="round" aria-label="Next project" onClick={() => step(1)}>
+            <ArrowRight />
+          </button>
+        </div>
+      )}
 
       {mounted &&
         open &&
@@ -668,9 +654,7 @@ export default function WorkGallery() {
             />
             <div
               className={
-                "p-panel" +
-                (phase === "open" ? " is-open" : "") +
-                (swapping ? " is-swapping" : "")
+                "p-panel" + (phase === "open" ? " is-open" : "") + (swapping ? " is-swapping" : "")
               }
               ref={panelRef}
               role="dialog"
@@ -680,11 +664,14 @@ export default function WorkGallery() {
               <div className="p-cover" aria-hidden="true">
                 <Face p={open} width="100%" height="100%" />
               </div>
-              <button type="button" className="p-close" ref={closeRef} onClick={requestClose}>
-                Close <kbd>Esc</kbd>
-                <i>
-                  <Close />
-                </i>
+              <button
+                type="button"
+                className="p-close"
+                ref={closeRef}
+                onClick={requestClose}
+                aria-label="Close project (Esc)"
+              >
+                <Close />
               </button>
               <div className="p-scroll" data-lenis-prevent>
                 <div className="p-inner">
@@ -705,7 +692,7 @@ export default function WorkGallery() {
                       </div>
                     }
                   />
-                  <div style={{ padding: "0 clamp(28px, 4vw, 56px) 48px" }}>
+                  <div className="pb-back">
                     <button type="button" className="button" onClick={requestClose}>
                       <ArrowLeft /> Back to all work
                     </button>
@@ -719,4 +706,3 @@ export default function WorkGallery() {
     </section>
   );
 }
-

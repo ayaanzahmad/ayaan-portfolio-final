@@ -8,11 +8,6 @@ const nextConfig = {
         destination: "/projects",
         permanent: false,
       })),
-      {
-        source: "/projects/meticulous",
-        destination: "/projects/better-care",
-        permanent: true,
-      },
     ];
   },
 };

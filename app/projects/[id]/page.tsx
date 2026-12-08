@@ -2,7 +2,7 @@ import { getProject, projects } from "@/app/data";
 import { caseStudies } from "@/app/case-studies";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import SiteHeader from "@/components/SiteHeader";
+import Corners from "@/components/Corners";
 import ProjectBody from "@/components/ProjectBody";
 import { ArrowLeft } from "@/components/Icons";
 
@@ -27,33 +27,32 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
   return (
     <div id="page">
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <SiteHeader base="/" />
-      <main id="main" className="project-page wrap">
-        <div className="back-bar">
-          <Link className="button" href="/#work" style={{ marginTop: 18 }}>
-            <ArrowLeft /> Back to all work
-          </Link>
-        </div>
-        <ProjectBody
-          project={p}
-          study={caseStudies[p.id]}
-          asPage
-          nav={
-            <div className="pb-next">
-              <Link href={`/projects/${prev.id}`}>
-                <small>← Previous</small>
-                <strong>{prev.title}</strong>
-              </Link>
-              <Link className="r" href={`/projects/${next.id}`}>
-                <small>Next →</small>
-                <strong>{next.title}</strong>
-              </Link>
-            </div>
-          }
-        />
+      <Corners home={false} />
+      <main id="main" className="project-page">
+        <article className="project-sheet">
+          <ProjectBody
+            project={p}
+            study={caseStudies[p.id]}
+            asPage
+            nav={
+              <div className="pb-next">
+                <Link href={`/projects/${prev.id}`}>
+                  <small>← Previous</small>
+                  <strong>{prev.title}</strong>
+                </Link>
+                <Link className="r" href={`/projects/${next.id}`}>
+                  <small>Next →</small>
+                  <strong>{next.title}</strong>
+                </Link>
+              </div>
+            }
+          />
+          <div className="pb-back">
+            <Link className="button" href="/">
+              <ArrowLeft /> Back to all work
+            </Link>
+          </div>
+        </article>
       </main>
     </div>
   );

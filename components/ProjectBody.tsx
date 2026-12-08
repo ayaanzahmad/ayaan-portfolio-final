@@ -24,7 +24,7 @@ export default function ProjectBody({
   return (
     <div className="pb">
       <div className="pb-side">
-        <p className="eyebrow">
+        <p className="eyebrow label">
           Project {p.number} · {p.category}
         </p>
         <Title className="pb-title" id={titleId}>

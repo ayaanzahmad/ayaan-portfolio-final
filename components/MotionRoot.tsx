@@ -91,7 +91,7 @@ export default function MotionRoot() {
       const el = document.getElementById(m[1]);
       if (!el) return;
       e.preventDefault();
-      const offset = m[1] === "top" ? 0 : -70;
+      const offset = 0;
       if (lenis) lenis.scrollTo(el, { offset });
       else el.scrollIntoView({ behavior: reduced ? "auto" : "smooth" });
       if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");

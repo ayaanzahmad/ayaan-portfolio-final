@@ -63,7 +63,7 @@ export const projects: Project[] = [
     ],
     tech: ["VMware", "Linux / Windows", "Active Directory", "DNS"],
     keyAchievement: "48 cores · 380 GB RAM · 4 TB storage",
-    art: "/case-studies/04.svg",
+    art: "/cards/cisco-lab.webp",
     artKind: "illustration",
   },
   {
@@ -84,13 +84,13 @@ export const projects: Project[] = [
     tech: ["Python / C", "Docker", "Linux", "Automated testing"],
     link: "https://joinhandshake.com/ai/",
     linkLabel: "About Handshake AI",
-    art: "/case-studies/dynamo.svg",
+    art: "/cards/ai-evaluation.webp",
     artKind: "illustration",
   },
   {
-    id: "better-care",
+    id: "meticulous",
     number: "04",
-    title: "Better Care Options",
+    title: "Meticulous Health Solutions",
     subtitle: "Chief Operating Officer",
     category: "Operations",
     role: "Chief Operating Officer",
@@ -104,8 +104,11 @@ export const projects: Project[] = [
     ],
     tech: ["Process design", "Documentation", "Compliance", "Onboarding"],
     keyAchievement: "50+ workflows · onboarding reduced to 14 days",
-    art: "/case-studies/better-care.svg",
-    artKind: "illustration",
+    link: "https://meticuloushs.org",
+    linkLabel: "Visit Meticulous",
+    art: "/brands/meticulous.png",
+    artKind: "logo",
+    artBackground: "#f3f7fb",
   },
   {
     id: "03",
@@ -123,7 +126,7 @@ export const projects: Project[] = [
       "Debug across layers, from voice input and software to the device and what it does.",
     ],
     tech: ["Raspberry Pi", "Python", "Voice interfaces", "Home Assistant"],
-    art: "/case-studies/03.svg",
+    art: "/cards/mini-jarvis.webp",
     artKind: "illustration",
   },
   {
@@ -137,14 +140,14 @@ export const projects: Project[] = [
     description:
       "I designed and built this portfolio in Next.js, React, and TypeScript.",
     highlights: [
-      "Designed the cream, green, and gold identity and the curved project gallery.",
+      "Designed the gallery-first layout and generated each project's card artwork.",
       "Built the smooth scrolling, the bending gallery, and the project panels without a graphics library.",
       "Kept it accessible: keyboard controls, visible focus, and reduced-motion support.",
     ],
     tech: ["Next.js", "React", "TypeScript", "CSS 3D"],
     link: "https://github.com/ayaanzahmad/ayaan-portfolio-final",
     linkLabel: "Explore the source",
-    art: "/case-studies/05.svg",
+    art: "/cards/personal-site.webp",
     artKind: "illustration",
   },
 ];
@@ -166,12 +169,13 @@ export interface Role {
 
 export const experience: Role[] = [
   {
-    company: "Better Care Options",
+    company: "Meticulous Health Solutions",
     role: "Chief Operating Officer",
     date: "May 2026 — Present",
     tag: "Operations & compliance",
-    monogram: "BC",
-    projectId: "better-care",
+    monogram: "M",
+    logo: { src: "/brands/meticulous.png", kind: "wordmark" },
+    projectId: "meticulous",
     bullets: [
       "Designed and documented 50+ administrative and compliance workflows covering referral intake, onboarding, record retention, workforce screening, and audit evidence across four Georgia counties.",
       "Helped reduce onboarding and documentation cycles from roughly two months to 14 days by turning requirements into repeatable procedures, forms, and operational systems.",

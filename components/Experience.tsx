@@ -15,51 +15,44 @@ export default function Experience() {
     });
 
   return (
-    <section className="section" id="experience" aria-labelledby="xp-title">
-      <div className="wrap">
-        <div className="section-head">
-          <p className="eyebrow" data-fade>
-            03 / Experience
-          </p>
-          <h2 className="display" id="xp-title" data-reveal>
+    <section className="block" id="experience" aria-labelledby="xp-title">
+      <div className="wrap block-grid">
+        <p className="block-label label" data-fade>
+          Experience
+        </p>
+        <div>
+          <h2 className="statement" id="xp-title" data-reveal>
             <span className="line">
-              <span style={{ ["--i" as string]: 0 }}>Different roles.</span>
+              <span style={{ ["--i" as string]: 0 }}>Different roles,</span>
             </span>
             <span className="line">
-              <span style={{ ["--i" as string]: 1 }}>
-                <em>A consistent approach.</em>
+              <span style={{ ["--i" as string]: 1 }} className="muted">
+                a consistent approach.
               </span>
             </span>
           </h2>
-          <p className="lede" data-fade style={{ ["--i" as string]: 2 }}>
-            Building, coordinating, and learning across technology, healthcare operations, and
-            community leadership.
-          </p>
-        </div>
-
-        <ul className="xp-list">
-          {experience.map((x, i) => {
-            const isOpen = open.has(i);
-            const bodyId = `xp-body-${i}`;
-            return (
-              <li
-                key={x.company}
-                className={isOpen ? "xp is-open" : "xp"}
-                data-fade
-                style={{ ["--i" as string]: i % 3 }}
-              >
-                <button
-                  type="button"
-                  className="xp-head"
-                  aria-expanded={isOpen}
-                  aria-controls={bodyId}
-                  onClick={() => toggle(i)}
+          <ul className="xp-list" style={{ marginTop: "clamp(40px, 6vw, 72px)" }}>
+            {experience.map((x, i) => {
+              const isOpen = open.has(i);
+              const bodyId = `xp-body-${i}`;
+              return (
+                <li
+                  key={x.company}
+                  className={isOpen ? "xp is-open" : "xp"}
+                  data-fade
+                  style={{ ["--i" as string]: i % 3 }}
                 >
-                  <span className="xp-date">{x.date}</span>
-                  <span className="xp-main">
+                  <button
+                    type="button"
+                    className="xp-head"
+                    aria-expanded={isOpen}
+                    aria-controls={bodyId}
+                    onClick={() => toggle(i)}
+                  >
                     <span
                       className={
-                        "xp-logo" + (x.logo ? (x.logo.kind === "tile" ? " is-tile" : " is-wordmark") : "")
+                        "xp-logo" +
+                        (x.logo ? (x.logo.kind === "tile" ? " is-tile" : " is-wordmark") : "")
                       }
                       style={x.logo?.background ? { background: x.logo.background } : undefined}
                       aria-hidden="true"
@@ -70,13 +63,11 @@ export default function Experience() {
                       <span className="xp-company">{x.company}</span>
                       <span className="xp-role">{x.role}</span>
                     </span>
-                  </span>
-                  <span className="xp-tag">{x.tag}</span>
-                  <span className="xp-toggle" aria-hidden="true" />
-                </button>
-                <div className="xp-body" id={bodyId} role="region" aria-label={`${x.company}: what I did`}>
-                  <div>
-                    <div className="xp-body-inner">
+                    <span className="xp-date">{x.date}</span>
+                    <span className="xp-toggle" aria-hidden="true" />
+                  </button>
+                  <div className="xp-body" id={bodyId} role="region" aria-label={`${x.company}: what I did`}>
+                    <div>
                       <div className="xp-bullets">
                         <ul>
                           {x.bullets.map((b) => (
@@ -98,11 +89,11 @@ export default function Experience() {
                       </div>
                     </div>
                   </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
     </section>
   );

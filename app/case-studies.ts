@@ -90,7 +90,7 @@ export const caseStudies: Record<string, CaseStudy> = {
     link: "https://joinhandshake.com/ai/",
     linkLabel: "About Handshake AI",
   },
-  "better-care": {
+  meticulous: {
     role: "Chief Operating Officer",
     period: "May 2026 — Present",
     caption:
@@ -99,7 +99,7 @@ export const caseStudies: Record<string, CaseStudy> = {
     sections: [
       {
         title: "Translating requirements into daily work",
-        body: "At Better Care Options, I develop administrative and compliance workflows for referral intake, onboarding, record retention, workforce screening, governance, and audit evidence. The goal is to turn complex requirements into procedures people can actually follow.",
+        body: "At Meticulous Health Solutions, I develop administrative and compliance workflows for referral intake, onboarding, record retention, workforce screening, governance, and audit evidence. The goal is to turn complex requirements into procedures people can actually follow.",
       },
       {
         title: "Building consistency",
@@ -115,6 +115,8 @@ export const caseStudies: Record<string, CaseStudy> = {
       { value: "14 days", label: "Onboarding & documentation" },
       { value: "4", label: "Georgia counties" },
     ],
+    link: "https://meticuloushs.org",
+    linkLabel: "Visit Meticulous",
   },
   "03": {
     role: "Hardware & software builder",
@@ -149,11 +151,11 @@ export const caseStudies: Record<string, CaseStudy> = {
     sections: [
       {
         title: "A coherent visual identity",
-        body: "The portfolio keeps its cream, deep green, and gold palette, with Cormorant Garamond for display type and a laurel monogram. Each project gets its original illustration or brand mark, so very different kinds of work read as one collection.",
+        body: "The site opens on the work: a full-screen gallery of project cards with four quiet corner labels, in the spirit of a design-engineering portfolio. Cenvi and Meticulous use their own logos, and I designed the artwork for the other cards so each project has its own look.",
       },
       {
         title: "Movement with a purpose",
-        body: "Smooth scrolling and line-by-line reveals carry you through the page. Projects hang in a curved gallery that bends as it moves, keeps gliding after you let go, and opens each project into a panel you can close with one click or the Escape key.",
+        body: "Projects hang in a curved gallery that bends as it moves, keeps gliding after you let go, and opens each project into a panel you can close with one click or the Escape key.",
       },
       {
         title: "Built to be explored",
