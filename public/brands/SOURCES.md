@@ -8,3 +8,4 @@
 Original artwork is preserved. CSS applies the requested portfolio colors.
 - MIST Atlanta: white logo from https://mist-atlanta.squarespace.com/ (site header), retrieved 2026-12-08.
 - StackAI: logo mark from https://www.stackai.com/ (site icon), retrieved 2026-12-08.
+- Oakwin and Cabbage Soup: logo images supplied by Ayaan from the companies' LinkedIn pages, 2026-12-08.

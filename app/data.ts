@@ -227,6 +227,7 @@ export const experience: Role[] = [
     date: "Aug 2025 — Jan 2026",
     tag: "SaaS automation",
     monogram: "O",
+    logo: { src: "/brands/oakwin.png", kind: "tile", background: "#000" },
     bullets: [
       "Built a Python-based SaaS application that automates social media content distribution across external platforms using REST API integrations and language-model workflows.",
       "Developed backend routines for dynamic user input, data processing, validation, and exception handling to improve deployment reliability.",
@@ -238,6 +239,7 @@ export const experience: Role[] = [
     date: "Aug 2023 — May 2024",
     tag: "Python & AI",
     monogram: "CS",
+    logo: { src: "/brands/cabbage-soup.png", kind: "tile", background: "#2e393f" },
     bullets: [
       "Developed Python automation tools and experimented with AI and LLM pipelines, debugging and delivering software in short iterations.",
     ],
