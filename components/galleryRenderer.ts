@@ -43,7 +43,19 @@ export type Ribbon = {
   tilt: number; // signed yaw for every card, radians
 };
 
-export type Frame = Ribbon & { cards: CardDraw[] };
+/** The cursor's field: warps everything on the stage, cards and space alike. */
+export type Field = {
+  x: number; // spring-follow cursor, stage px from the centre, y up
+  y: number;
+  vx: number; // its velocity, px per frame
+  vy: number;
+  on: number; // 0..1 presence
+  energy: number; // 0..1 from recent speed
+  radius: number; // px
+  time: number; // seconds
+};
+
+export type Frame = Ribbon & { cards: CardDraw[]; field: Field };
 
 export type Renderer = {
   resize: (w: number, h: number, dpr: number) => void;
@@ -103,16 +115,34 @@ vec3 ribbon(vec3 p) {
 }
 `;
 
+// The cursor's field, in screen px from the centre (y up). Shared with the
+// starfield, which applies the same function in JS (see warpPoint).
+const WARP = `
+vec2 warp(vec2 s) {
+  if (uField2.x < 0.001) return s;
+  vec2 d = s - uField.xy;
+  float r = uField2.z;
+  float g = exp(-dot(d, d) / (r * r));
+  float l = length(d) + 0.0001;
+  s += d * g * 0.16 * uField2.x;                       // swell, like a lens
+  s += uField.zw * vec2(1.0, -1.0) * g * 2.2 * uField2.x; // dragged along like cloth
+  s += d / l * sin(l * 0.045 - uTime * 6.0) * exp(-l / (r * 1.4)) * 9.0 * uField2.y * uField2.x; // ripple
+  return s;
+}`;
+
 const VERT = `
 attribute vec2 aUv;
-uniform float uX, uCw, uCh, uTilt, uHover, uDip, uRadius;
+uniform float uX, uCw, uCh, uTilt, uHover, uDip, uRadius, uTime;
 uniform vec2 uMouse;
+uniform vec4 uField;  // cursor x, y (px from centre, y up), velocity x, y
+uniform vec3 uField2; // presence, energy, radius
 varying vec2 vUv;
 varying float vTrough;
 varying float vBulge;
 varying vec3 vNormal;
 varying vec3 vView;
 ${CHUNK}
+${WARP}
 
 vec3 place(vec2 uv) {
   vec3 p = vec3((uv.x - 0.5) * uCw, (0.5 - uv.y) * uCh, 0.0);
@@ -122,7 +152,10 @@ vec3 place(vec2 uv) {
   p.z -= uHover * ${R.DENT.toFixed(3)} * uCh * dome;
   // The bulge that follows the cursor.
   vec2 d = (uv - uMouse) * vec2(uCw / uCh, 1.0);
-  p.z += exp(-dot(d, d) / (uRadius * uRadius)) * uDip * ${R.BULGE.toFixed(3)} * uCh;
+  float dd = length(d);
+  p.z += exp(-dd * dd / (uRadius * uRadius)) * uDip * ${R.BULGE.toFixed(3)} * uCh;
+  // Fabric: a ripple rings out from the cursor and dies away, driven by speed.
+  p.z += sin(dd * 26.0 - uTime * 7.0) * exp(-dd * 4.5) * uDip * (0.25 + uField2.y) * 0.05 * uCh;
   // A yaw against the direction of travel.
   float s = sin(uTilt), c = cos(uTilt);
   p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
@@ -147,7 +180,8 @@ void main() {
   vTrough = clamp(trough, 0.0, 1.0);
 
   float w = uCam - p.z;
-  gl_Position = vec4(p.x / uW * uCam, p.y / uH * uCam, 0.0, w);
+  vec2 sp = warp(p.xy * uCam / w);
+  gl_Position = vec4(sp.x / uW * w, sp.y / uH * w, 0.0, w);
 }`;
 
 const FRAG = `
@@ -245,7 +279,7 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
   gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
 
   const names = [
-    "uW", "uH", "uCam", "uVel", "uAmt", "uX", "uCw", "uCh", "uTilt", "uHover", "uDip", "uRadius",
+    "uW", "uH", "uCam", "uVel", "uAmt", "uX", "uCw", "uCh", "uTilt", "uHover", "uDip", "uRadius", "uTime", "uField", "uField2",
     "uMouse", "uLens", "uDim", "uCorner", "uHasTex", "uSize",
   ] as const;
   const u = Object.fromEntries(names.map((n) => [n, gl!.getUniformLocation(program, n)])) as Record<
@@ -254,6 +288,7 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
   >;
 
   const textures: (WebGLTexture | null)[] = Array.from({ length: count }, () => null);
+  const sizes: ([number, number] | null)[] = Array.from({ length: count }, () => null);
   let W = 1;
   let H = 1;
 
@@ -272,7 +307,16 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
     },
     setTexture(i, source) {
       const g = gl!;
+      const sw = (source as HTMLCanvasElement).width;
+      const sh = (source as HTMLCanvasElement).height;
+      if (textures[i] && sizes[i] && sizes[i]![0] === sw && sizes[i]![1] === sh) {
+        // Same size: update in place (cheap enough for live cards).
+        g.bindTexture(g.TEXTURE_2D, textures[i]);
+        g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, source);
+        return;
+      }
       if (!textures[i]) textures[i] = g.createTexture();
+      sizes[i] = [sw, sh];
       g.bindTexture(g.TEXTURE_2D, textures[i]);
       g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, source);
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR);
@@ -289,6 +333,9 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
       g.uniform1f(u.uCam, R.CAM * (f.W || W / 2));
       g.uniform1f(u.uVel, f.vel);
       g.uniform1f(u.uAmt, f.amt ?? 1);
+      g.uniform1f(u.uTime, f.field.time);
+      g.uniform4f(u.uField, f.field.x, f.field.y, f.field.vx, f.field.vy);
+      g.uniform3f(u.uField2, f.field.on, f.field.energy, f.field.radius);
       g.uniform1f(u.uCw, f.cw);
       g.uniform1f(u.uCh, f.ch);
       g.uniform1f(u.uTilt, f.tilt);
@@ -371,37 +418,51 @@ export function project(x: number, u: number, v: number, g: Ribbon) {
   return { x: g.W + px * k, y: g.H - py * k };
 }
 
-/** Draws a card's artwork and label into a canvas, ready to become a texture. */
-export function paintCard(
-  canvas: HTMLCanvasElement,
-  opts: {
-    width: number;
-    height: number;
-    image: HTMLImageElement | null;
-    logo: boolean;
-    background?: string;
-    title: string;
-    role: string;
-    font: string;
-  }
-) {
-  const { width: w, height: h } = opts;
+/** The cursor field in JS, for the starfield and floor (same maths as WARP). */
+export function warpPoint(x: number, y: number, f: Field): [number, number] {
+  if (f.on < 0.001) return [x, y];
+  const dx = x - f.x;
+  const dy = y - f.y;
+  const r = f.radius;
+  const g = Math.exp(-(dx * dx + dy * dy) / (r * r));
+  const l = Math.hypot(dx, dy) + 0.0001;
+  const rip = Math.sin(l * 0.045 - f.time * 6) * Math.exp(-l / (r * 1.4)) * 9 * f.energy * f.on;
+  return [
+    x + dx * g * 0.16 * f.on + f.vx * g * 2.2 * f.on + (dx / l) * rip,
+    y + dy * g * 0.16 * f.on - f.vy * g * 2.2 * f.on + (dy / l) * rip,
+  ];
+}
+
+type CardOpts = {
+  width: number;
+  height: number;
+  image: HTMLImageElement | null;
+  logo: boolean;
+  background?: string;
+  title: string;
+  role: string;
+  font: string;
+};
+
+/** The artwork layer: background colour and the image (logos are contained). */
+export function paintArt(canvas: HTMLCanvasElement, o: CardOpts) {
+  const { width: w, height: h } = o;
   canvas.width = w;
   canvas.height = h;
   const c = canvas.getContext("2d")!;
-  c.fillStyle = opts.background || "#1a1a1a";
+  c.fillStyle = o.background || "#1a1a1a";
   c.fillRect(0, 0, w, h);
-  const img = opts.image;
+  const img = o.image;
   if (img && img.naturalWidth) {
     const iw = img.naturalWidth;
     const ih = img.naturalHeight;
-    if (opts.logo) {
-      const bw = w * (1 - 0.44);
-      const bh = h * (1 - 0.34);
+    if (o.logo) {
+      const bw = w * 0.66;
+      const bh = h * 0.62;
       const s = Math.min(bw / iw, bh / ih);
       const dw = iw * s;
       const dh = ih * s;
-      c.drawImage(img, (w - dw) / 2, h * 0.14 + (bh - dh) / 2, dw, dh);
+      c.drawImage(img, (w - dw) / 2, h * 0.08 + (h * 0.78 - dh) / 2, dw, dh);
     } else {
       const s = Math.max(w / iw, h / ih);
       const dw = iw * s;
@@ -409,6 +470,15 @@ export function paintCard(
       c.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
     }
   }
+}
+
+/** The label layer, transparent: bottom shade, title, role and the ↗ button. */
+export function paintLabel(canvas: HTMLCanvasElement, o: CardOpts) {
+  const { width: w, height: h } = o;
+  canvas.width = w;
+  canvas.height = h;
+  const c = canvas.getContext("2d")!;
+  c.clearRect(0, 0, w, h);
   const grad = c.createLinearGradient(0, h, 0, h * 0.68);
   grad.addColorStop(0, "rgba(0,0,0,0.6)");
   grad.addColorStop(1, "rgba(0,0,0,0)");
@@ -421,11 +491,11 @@ export function paintCard(
   const roleSize = Math.max(11, Math.round(13 * k));
   c.fillStyle = "#fff";
   c.textBaseline = "alphabetic";
-  c.font = `500 ${titleSize}px ${opts.font}`;
-  c.fillText(opts.title, pad, h - pad - roleSize - 6 * k);
+  c.font = `500 ${titleSize}px ${o.font}`;
+  c.fillText(o.title, pad, h - pad - roleSize - 6 * k);
   c.globalAlpha = 0.82;
-  c.font = `400 ${roleSize}px ${opts.font}`;
-  c.fillText(opts.role, pad, h - pad);
+  c.font = `400 ${roleSize}px ${o.font}`;
+  c.fillText(o.role, pad, h - pad);
   c.globalAlpha = 1;
 
   const r = Math.round(17 * k);

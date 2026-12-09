@@ -19,13 +19,39 @@ export interface Project {
   art: string;
   /** "logo" art is a brand mark on its own colour; "illustration" fills the card. */
   artKind: "logo" | "illustration";
+  /** Live animation drawn over `artBase` in the gallery (desktop and mobile). */
+  motion?: "cisco" | "dynamo" | "jarvis" | "home";
+  /** The artwork with its moving parts removed, for `motion` to draw onto. */
+  artBase?: string;
   artBackground?: string;
 }
 
 export const projects: Project[] = [
   {
-    id: "00",
+    id: "04",
+    motion: "cisco",
+    artBase: "/cards/cisco-lab-base.webp",
     number: "01",
+    title: "The Cisco lab",
+    subtitle: "Self-hosted LLM inference & infrastructure",
+    category: "Systems",
+    role: "Builder & systems administrator",
+    period: "March 2022 — Present",
+    description:
+      "I built and run my own Cisco virtualization lab to learn infrastructure hands-on.",
+    highlights: [
+      "Administer a Cisco UCS rack server with 48 CPU cores, 380 GB of RAM, and 4 TB of storage, managed through VMware ESXi, vCenter, and Cisco CIMC.",
+      "Configure VM clusters, DNS, virtual networking, and Windows and Linux environments.",
+      "Run self-hosted LLM inference, host applications, and test infrastructure.",
+    ],
+    tech: ["VMware", "Linux / Windows", "Active Directory", "DNS"],
+    keyAchievement: "48 cores · 380 GB RAM · 4 TB storage",
+    art: "/cards/cisco-lab.webp",
+    artKind: "illustration",
+  },
+  {
+    id: "00",
+    number: "02",
     title: "Cenvi",
     subtitle: "Software Developer & Project Lead",
     category: "Software",
@@ -47,27 +73,9 @@ export const projects: Project[] = [
     artBackground: "#3810a7",
   },
   {
-    id: "04",
-    number: "02",
-    title: "The Cisco lab",
-    subtitle: "Self-hosted LLM inference & infrastructure",
-    category: "Systems",
-    role: "Builder & systems administrator",
-    period: "March 2022 — Present",
-    description:
-      "I built and run my own Cisco virtualization lab to learn infrastructure hands-on.",
-    highlights: [
-      "Administer a Cisco UCS rack server with 48 CPU cores, 380 GB of RAM, and 4 TB of storage, managed through VMware ESXi, vCenter, and Cisco CIMC.",
-      "Configure VM clusters, DNS, virtual networking, and Windows and Linux environments.",
-      "Run self-hosted LLM inference, host applications, and test infrastructure.",
-    ],
-    tech: ["VMware", "Linux / Windows", "Active Directory", "DNS"],
-    keyAchievement: "48 cores · 380 GB RAM · 4 TB storage",
-    art: "/cards/cisco-lab.webp",
-    artKind: "illustration",
-  },
-  {
     id: "dynamo",
+    motion: "dynamo",
+    artBase: "/cards/ai-evaluation-base.webp",
     number: "03",
     title: "AI evaluation tasks",
     subtitle: "Handshake AI · Project Dynamo",
@@ -112,6 +120,8 @@ export const projects: Project[] = [
   },
   {
     id: "03",
+    motion: "jarvis",
+    artBase: "/cards/mini-jarvis-base.webp",
     number: "05",
     title: "Mini Jarvis",
     subtitle: "Embedded AI assistant",
@@ -131,6 +141,8 @@ export const projects: Project[] = [
   },
   {
     id: "05",
+    motion: "home",
+    artBase: "/cards/personal-site-base.webp",
     number: "06",
     title: "A personal digital home",
     subtitle: "Design & development",

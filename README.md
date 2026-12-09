@@ -21,7 +21,9 @@ npm run dev
 - `app/case-studies.ts` — the long-form story for each project page
 - `app/page.tsx` — the home page: gallery first, then profile, experience, contact
 - `components/WorkGallery.tsx` — the gallery, its physics, and the project panel
-- `components/galleryRenderer.ts` — the WebGL cards: curve, speed bend, cursor dip
+- `components/galleryRenderer.ts` — the WebGL cards: the ribbon, speed, cursor field
+- `components/cardMotion.ts` — the live card faces (Cisco lab, AI evaluation, Jarvis, this site)
+- `components/starfield.ts` — stars and floor grid, warped by the cursor
 - `components/About.tsx` — the About page (profile, experience, contact)
 - `public/resume.pdf` — the résumé linked and downloadable from every page
 - `components/Experience.tsx` — the expandable experience list

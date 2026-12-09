@@ -15,10 +15,13 @@ import ProjectBody from "./ProjectBody";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Close } from "./Icons";
 import { getScroller } from "@/lib/smooth";
 import { createStarfield } from "./starfield";
+import { animators } from "./cardMotion";
 import {
   createRenderer,
-  paintCard,
+  paintArt,
+  paintLabel,
   project,
+  type Field,
   type Renderer,
 } from "./galleryRenderer";
 
@@ -120,7 +123,45 @@ export default function WorkGallery() {
     my: 0.5,
     mxT: 0.5,
     myT: 0.5,
+    // the cursor field (stage px, top-left origin), on a spring
+    fx: 0,
+    fy: 0,
+    fvx: 0,
+    fvy: 0,
+    ftx: 0,
+    fty: 0,
+    fon: 0,
+    fonT: 0,
+    energy: 0,
+    fine: false, // a mouse or trackpad, not touch
+    lastFace: 0,
+    timer: 0,
   });
+
+  // The field as the renderer and the starfield see it.
+  const fieldRef = useRef<Field>({ x: 0, y: 0, vx: 0, vy: 0, on: 0, energy: 0, radius: 220, time: 0 });
+
+  // Per card: the art layer, the label layer, and the composite we upload.
+  type Surface = { art: HTMLCanvasElement; label: HTMLCanvasElement; out: HTMLCanvasElement; live: boolean };
+  const surfaces = useRef<(Surface | null)[]>(projects.map(() => null));
+  const fontRef = useRef("sans-serif");
+
+  const compose = (i: number, t: number) => {
+    const sf = surfaces.current[i];
+    const r = glRef.current;
+    if (!sf || !r) return;
+    const c = sf.out.getContext("2d")!;
+    c.drawImage(sf.art, 0, 0);
+    const motion = projects[i].motion;
+    if (sf.live && motion) {
+      c.save();
+      c.scale(sf.out.width / 1600, sf.out.height / 1000);
+      animators[motion](c, t, fontRef.current);
+      c.restore();
+    }
+    c.drawImage(sf.label, 0, 0);
+    r.setTexture(i, sf.out);
+  };
 
   const geometry = () => {
     const { cw, ch } = sizeRef.current;
@@ -152,6 +193,26 @@ export default function WorkGallery() {
     s.mx += (s.mxT - s.mx) * 0.16;
     s.my += (s.myT - s.my) * 0.16;
 
+    // The cursor field rides a spring: it lags, overshoots a touch and
+    // settles, which is what makes the surface feel like cloth.
+    s.fvx = (s.fvx + (s.ftx - s.fx) * 0.09) * 0.78;
+    s.fvy = (s.fvy + (s.fty - s.fy) * 0.09) * 0.78;
+    s.fx += s.fvx;
+    s.fy += s.fvy;
+    const fspeed = Math.hypot(s.fvx, s.fvy);
+    s.energy += (Math.min(1, fspeed / 22) - s.energy) * 0.08;
+    s.fon += (s.fonT - s.fon) * 0.06;
+    const now = performance.now();
+    const fld = fieldRef.current;
+    fld.x = s.fx - geo.W;
+    fld.y = geo.H - s.fy;
+    fld.vx = s.reduced ? 0 : s.fvx;
+    fld.vy = s.reduced ? 0 : s.fvy;
+    fld.on = s.reduced ? 0 : s.fon;
+    fld.energy = s.energy;
+    fld.radius = Math.min(260, Math.max(140, geo.W * 0.32));
+    fld.time = now / 1000;
+
     const speed = s.reduced ? 0 : Math.min(Math.abs(s.v) * 16, 1);
     const R = geo.R / (1 + speed * 1.1);
     const nearest = mod(Math.round(s.x));
@@ -171,8 +232,23 @@ export default function WorkGallery() {
         amt: geo.W < 400 ? 0.45 : 1,
       };
       const xs = offs.map((off) => off * geo.step);
+
+      // Live card faces: about 30 fps on desktop for the cards in view;
+      // on phones only the centre card, about 12 fps.
+      const fps = s.fine ? 30 : 12;
+      const paused = document.hidden || lifted.current !== null;
+      if (!s.reduced && !paused && now - s.lastFace > 1000 / fps) {
+        s.lastFace = now;
+        xs.forEach((x, i) => {
+          if (!surfaces.current[i]?.live) return;
+          const inView = s.fine ? Math.abs(x) < geo.W * 1.35 : Math.abs(x) < geo.W * 0.5;
+          if (inView) compose(i, now / 1000);
+        });
+      }
+
       gl.draw({
         ...rib,
+        field: fld,
         cards: xs.map((x, i) => ({
           x,
           dim: smooth(geo.W * 0.95, geo.W * 1.75, Math.abs(x)) * 0.6,
@@ -237,18 +313,34 @@ export default function WorkGallery() {
       setActive(nearest);
     }
 
+    const liveFaces = !!glRef.current && !s.reduced && surfaces.current.some((x) => x?.live);
     const moving =
+      (liveFaces && s.fine && !document.hidden) ||
+      s.fon > 0.002 ||
+      s.energy > 0.002 ||
       !!s.drag ||
       Math.abs(s.target - s.x) > 0.0004 ||
       Math.abs(s.v) > 0.0002 ||
       Math.abs(s.hoverT - s.hover) > 0.002 ||
       Math.abs(s.dipT - s.dip) > 0.002 ||
       Math.abs(s.mxT - s.mx) + Math.abs(s.myT - s.my) > 0.002;
-    s.raf = moving ? requestAnimationFrame(() => frameRef.current()) : 0;
+    if (moving) s.raf = requestAnimationFrame(() => frameRef.current());
+    else if (liveFaces && !document.hidden) {
+      // Phones: nothing else is moving, so just tick the faces gently.
+      s.raf = 0;
+      s.timer = window.setTimeout(() => {
+        s.timer = 0;
+        kick();
+      }, 1000 / 12);
+    } else s.raf = 0;
   };
 
   const kick = useCallback(() => {
     const s = sim.current;
+    if (s.timer) {
+      clearTimeout(s.timer);
+      s.timer = 0;
+    }
     if (!s.raf) s.raf = requestAnimationFrame(() => frameRef.current());
   }, []);
 
@@ -281,9 +373,9 @@ export default function WorkGallery() {
       // Cards keep the artwork's own shape (16:10) at every size, so the
       // whole image always shows and nothing is cropped.
       const ratio = 0.625;
-      let cw = mobile ? vw * 0.62 : Math.min(720, Math.max(340, vw * 0.4));
+      let cw = mobile ? vw * 0.62 : Math.min(920, Math.max(360, vw * 0.5));
       let ch = cw * ratio;
-      const maxH = sh * (mobile ? 0.36 : 0.46);
+      const maxH = sh * (mobile ? 0.36 : 0.58);
       if (ch > maxH) {
         ch = maxH;
         cw = ch / ratio;
@@ -292,6 +384,7 @@ export default function WorkGallery() {
       const W = stageRef.current?.clientWidth ?? vw;
       stageSize.current = { W, H: sh };
       glRef.current?.resize(W, sh, Math.min(2, window.devicePixelRatio || 1));
+      sim.current.fine = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
     };
     measure();
     window.addEventListener("resize", measure);
@@ -323,7 +416,7 @@ export default function WorkGallery() {
   useEffect(() => {
     const c = starsRef.current;
     if (!c) return;
-    const sf = createStarfield(c, () => sim.current.x, sim.current.reduced);
+    const sf = createStarfield(c, () => sim.current.x, sim.current.reduced, () => fieldRef.current);
     const fit = () => sf.resize(c.clientWidth, c.clientHeight, Math.min(2, window.devicePixelRatio || 1));
     fit();
     window.addEventListener("resize", fit);
@@ -333,21 +426,24 @@ export default function WorkGallery() {
     };
   }, []);
 
-  // Paint each card (art + label) into a texture. Repaint when cards resize.
+  // Paint each card's layers, then upload. Live cards are recomposed every
+  // tick by the physics loop; still ones (the logos) once. Repaint on resize.
   const images = useRef<(HTMLImageElement | null)[]>([]);
   useEffect(() => {
     if (!useGL) return;
     let cancelled = false;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const font = getComputedStyle(document.body).fontFamily || "sans-serif";
-    const tw = Math.min(1800, Math.round(size.cw * dpr));
-    const th = Math.round((tw * size.ch) / size.cw);
+    fontRef.current = font;
+    const reduced = sim.current.reduced;
     const paint = (i: number) => {
-      const r = glRef.current;
-      if (!r || cancelled) return;
+      if (!glRef.current || cancelled) return;
       const p = projects[i];
-      const c = document.createElement("canvas");
-      paintCard(c, {
+      const live = !!p.motion && !!p.artBase && !reduced;
+      // Live cards upload often, so cap their texture size.
+      const tw = Math.min(live ? 1400 : 1800, Math.round(size.cw * dpr));
+      const th = Math.round((tw * size.ch) / size.cw);
+      const opts = {
         width: tw,
         height: th,
         image: images.current[i],
@@ -356,15 +452,24 @@ export default function WorkGallery() {
         title: p.title,
         role: p.role,
         font,
-      });
-      r.setTexture(i, c);
+      };
+      const art = document.createElement("canvas");
+      const label = document.createElement("canvas");
+      const out = document.createElement("canvas");
+      paintArt(art, opts);
+      paintLabel(label, opts);
+      out.width = tw;
+      out.height = th;
+      surfaces.current[i] = { art, label, out, live };
+      compose(i, performance.now() / 1000);
       kick();
     };
     const ready = (document as Document & { fonts?: FontFaceSet }).fonts?.ready ?? Promise.resolve();
     ready.then(() => {
       projects.forEach((p, i) => {
+        const src = p.motion && p.artBase && !reduced ? p.artBase : p.art;
         const have = images.current[i];
-        if (have && have.complete) return paint(i);
+        if (have && have.complete && have.getAttribute("src") === src) return paint(i);
         const img = new Image();
         img.decoding = "async";
         img.onload = () => {
@@ -372,13 +477,14 @@ export default function WorkGallery() {
           paint(i);
         };
         img.onerror = () => paint(i);
-        img.src = p.art;
+        img.src = src;
         images.current[i] = img;
       });
     });
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [useGL, size, kick]);
 
   // Where is the pointer on the cards? Drives the cursor bulge.
@@ -422,8 +528,23 @@ export default function WorkGallery() {
 
   const onStageMove = (e: React.PointerEvent) => {
     const s = sim.current;
-    if (!glRef.current || s.reduced || e.pointerType !== "mouse" || s.drag) return;
+    if (!glRef.current || s.reduced || e.pointerType !== "mouse") return;
     const rect = stageRef.current!.getBoundingClientRect();
+    const lx = e.clientX - rect.left;
+    const ly = e.clientY - rect.top;
+    if (s.fonT === 0 && s.fon < 0.05) {
+      // Entering: start the spring where the cursor is, not across the screen.
+      s.fx = lx;
+      s.fy = ly;
+      s.fvx = s.fvy = 0;
+    }
+    s.ftx = lx;
+    s.fty = ly;
+    s.fonT = 1;
+    if (s.drag) {
+      kick();
+      return;
+    }
     const hit = hitAt(e.clientX - rect.left, e.clientY - rect.top);
     if (hit) {
       if (hit.i !== s.dipIdx) {
@@ -442,6 +563,7 @@ export default function WorkGallery() {
   };
   const onStageLeave = () => {
     sim.current.dipT = 0;
+    sim.current.fonT = 0;
     kick();
   };
 
@@ -825,7 +947,6 @@ export default function WorkGallery() {
         aria-hidden={view === "full" || undefined}
       >
         <canvas className="g-stars" ref={starsRef} aria-hidden="true" />
-        <div className="g-floor" aria-hidden="true" />
         <canvas className="g-canvas" ref={canvasRef} aria-hidden="true" />
         {useGL ? (
           <div className="g-hits">
