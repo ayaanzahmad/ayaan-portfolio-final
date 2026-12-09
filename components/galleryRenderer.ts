@@ -1,35 +1,49 @@
 /*
- * A tiny WebGL renderer for the project gallery. No library.
+ * A small WebGL renderer for the project gallery. No library.
  *
- * Each card is a finely subdivided plane. The vertex shader wraps it around
- * the inside of a cylinder (so cards curve like the reference), stretches it
- * in a travelling wave while the gallery moves, and pushes a soft bulge
- * towards the viewer under the cursor (the "dip"). The fragment shader rounds
- * the corners and dims cards that are off to the side.
+ * The motion model (after studying the reference site):
  *
- * Geometry is in CSS pixels. The camera matches CSS `perspective: P` with the
- * vanishing point at 50% across and `focusY` down the stage, so DOM overlays
- * (hit areas, the panel animation) can use the same projection in JS.
+ *   The bend belongs to the SCREEN, not to the cards. There is one fixed
+ *   ribbon running across the stage: an S in depth (the left side swings
+ *   towards you, the right side dives away), a lean like a door on its hinge,
+ *   a roll that banks the ribbon wherever its slope changes, and a slight
+ *   diagonal. Cards are flat planes that slide along that ribbon, so each
+ *   card bends, banks and recedes differently as it travels, which is what
+ *   makes the strip feel three-dimensional.
+ *
+ *   Speed adds a "rear-up": the left half lifts and comes nearer, and the
+ *   ribbon wrings at its edges. Each card also yaws a little against the
+ *   direction of travel. Hovering presses a soft dome-shaped dent into a card,
+ *   and a smaller bulge follows the cursor.
+ *
+ *   Shading sells the depth: the troughs of the S darken towards black, and a
+ *   tight specular sheen moves across the surface as its normals turn.
+ *
+ * Units are CSS pixels. The z = 0 plane maps 1:1 to the stage; the camera sits
+ * CAM × half-width in front of it (a wide lens, like the reference), so DOM
+ * overlays (hit areas, the panel animation) can use `project` in JS.
  */
 
 export type CardDraw = {
-  off: number; // position relative to the centre, in cards
-  dim: number; // 0..1 darkening for side cards
+  x: number; // centre of the card along the ribbon, px from the middle
+  dim: number; // 0..1 darkening far off to the sides
   hidden: boolean;
-  dip: number; // 0..1 strength of the cursor bulge
-  mouse: [number, number]; // cursor position on the card, in uv
+  hover: number; // 0..1 dome dent
+  dip: number; // 0..1 cursor bulge
+  mouse: [number, number]; // cursor on the card, in uv
 };
 
-export type Frame = {
-  cw: number;
-  ch: number;
-  R: number;
-  spacing: number;
-  speed: number; // 0..1, from the gallery's velocity
-  phase: number;
-  time: number; // seconds, drives the slow S-wave
-  cards: CardDraw[];
+export type Ribbon = {
+  W: number; // stage half-width, px
+  H: number; // stage half-height, px
+  cw: number; // card width, px
+  ch: number; // card height, px
+  vel: number; // 0..1 smoothed speed
+  amt?: number; // 0..1 how strong the ribbon's shape is (calmer on phones)
+  tilt: number; // signed yaw for every card, radians
 };
+
+export type Frame = Ribbon & { cards: CardDraw[] };
 
 export type Renderer = {
   resize: (w: number, h: number, dpr: number) => void;
@@ -38,34 +52,102 @@ export type Renderer = {
   destroy: () => void;
 };
 
-export const PERSPECTIVE = 1700;
-export const FOCUS_Y = 0.45;
+// The shape of the ribbon. Depth and lean are fractions of the half-width.
+export const RIBBON = {
+  CAM: 1.49, // camera distance, × half-width (≈ 53° vertical field of view)
+  DEPTH: 0.2, // how far the S swings in and out
+  LEAN: -0.12, // the door: right side further away
+  BANK: -0.16, // roll, following the slope of the S
+  DIAG: 0.03, // the strip rises a touch to the right
+  STRETCH: 1.15, // how much of the S fits on screen
+  SHIFT: -0.2, // where the S is centred
+  TAIL: 1.0, // how fast it flattens off screen
+  REAR_Y: 0.1, // speed lifts the left side...
+  REAR_Z: 0.2, // ...and brings it nearer
+  TWIST: 1.8, // speed wrings the edges
+  DENT: 0.1, // hover dent depth, × card height
+  BULGE: 0.18, // cursor bulge, × card height
+  VEL: 0.3, // how much of the 0..1 speed the ribbon feels
+};
+
+const R = RIBBON;
+
+const CHUNK = `
+const float PI = 3.141592653589793;
+uniform float uW, uH, uCam, uVel, uAmt;
+
+float shape(float q) { return sin(PI * q) * exp(-${R.TAIL.toFixed(3)} * q * q); }
+float shapeSlope(float q) {
+  float g = exp(-${R.TAIL.toFixed(3)} * q * q);
+  return (PI * cos(PI * q) - 2.0 * ${R.TAIL.toFixed(3)} * q * sin(PI * q)) * g;
+}
+float ramp(float s) { s = clamp(s, -1.0, 1.0); return s * (1.5 - 0.5 * s * s); }
+float ribbonQ(float x) { return x / uW * ${R.STRETCH.toFixed(3)} + (${R.SHIFT.toFixed(3)}); }
+float ribbonZ(float x) { return -${R.DEPTH.toFixed(3)} * uAmt * uW * shape(ribbonQ(x)); }
+
+// A point on a flat card, laid along the ribbon.
+vec3 ribbon(vec3 p) {
+  float qw = p.x / uW;
+  float v = uVel * ${R.VEL.toFixed(3)};
+  float a = ${R.BANK.toFixed(3)} * uAmt * shapeSlope(ribbonQ(p.x)) / PI;
+  a += ${R.TWIST.toFixed(3)} * v * smoothstep(0.3, 0.9, abs(qw)) * sign(qw);
+  float s = sin(a), c = cos(a);
+  p = vec3(p.x, p.y * c - p.z * s, p.y * s + p.z * c);
+  p.z += ribbonZ(p.x);
+  p.y += ${R.DIAG.toFixed(3)} * uAmt * p.x;
+  float m = 1.0 - smoothstep(-1.0, 0.3, qw);
+  p.y += ${R.REAR_Y.toFixed(3)} * uW * v * m;
+  p.z += ${R.REAR_Z.toFixed(3)} * uW * v * m;
+  p.z += ${R.LEAN.toFixed(3)} * uAmt * uW * ramp(qw);
+  return p;
+}
+`;
 
 const VERT = `
 attribute vec2 aUv;
-uniform vec2 uView;
-uniform float uP, uYShift;
-uniform float uCw, uCh, uR, uSpacing, uOff, uSpeed, uPhase, uDip, uRadius, uTime;
+uniform float uX, uCw, uCh, uTilt, uHover, uDip, uRadius;
 uniform vec2 uMouse;
 varying vec2 vUv;
+varying float vTrough;
 varying float vBulge;
+varying vec3 vNormal;
+varying vec3 vView;
+${CHUNK}
+
+vec3 place(vec2 uv) {
+  vec3 p = vec3((uv.x - 0.5) * uCw, (0.5 - uv.y) * uCh, 0.0);
+  // The hover dent: zero along every edge, deepest in the middle.
+  vec2 q = uv * 2.0 - 1.0;
+  float dome = (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
+  p.z -= uHover * ${R.DENT.toFixed(3)} * uCh * dome;
+  // The bulge that follows the cursor.
+  vec2 d = (uv - uMouse) * vec2(uCw / uCh, 1.0);
+  p.z += exp(-dot(d, d) / (uRadius * uRadius)) * uDip * ${R.BULGE.toFixed(3)} * uCh;
+  // A yaw against the direction of travel.
+  float s = sin(uTilt), c = cos(uTilt);
+  p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
+  p.x += uX;
+  return ribbon(p);
+}
+
 void main() {
   vUv = aUv;
-  float u = aUv.x - 0.5;
-  float lx = u * uCw;
-  float ly = (0.5 - aUv.y) * uCh;
-  // A gentle S along each card that slowly travels, stronger in motion.
-  float sw = sin(u * 5.3 + uOff * 1.7 + uTime * 0.35);
-  ly *= 1.0 + (0.035 + uSpeed * 0.075) * cos(u * 6.2831853 + uPhase + uTime * 0.25);
-  float theta = (uOff * uSpacing + lx) / uR;
-  vec3 radial = vec3(sin(theta), 0.0, -cos(theta));
-  vec3 pos = vec3(uR * sin(theta), ly, uR * (1.0 - cos(theta)));
+  vec3 p = place(aUv);
+  vec3 px = place(aUv + vec2(0.004, 0.0));
+  vec3 py = place(aUv + vec2(0.0, 0.004));
+  vNormal = normalize(cross(px - p, p - py));
+  vView = normalize(vec3(0.0, 0.0, uCam) - p);
+
   vec2 d = (aUv - uMouse) * vec2(uCw / uCh, 1.0);
-  float g = exp(-dot(d, d) / (uRadius * uRadius)) * uDip;
-  pos -= radial * (g * uCh * 0.34 + sw * uCh * (0.1 + uSpeed * 0.1));
-  vBulge = g;
-  float w = uP - pos.z;
-  gl_Position = vec4(pos.x * 2.0 / uView.x * uP, pos.y * 2.0 / uView.y * uP + uYShift * w, 0.0, w);
+  vBulge = exp(-dot(d, d) / (uRadius * uRadius)) * uDip;
+  vec2 q = aUv * 2.0 - 1.0;
+  float D = max(${R.DEPTH.toFixed(3)} * uAmt * uW, 1.0);
+  float trough = clamp((D - ribbonZ(uX + (aUv.x - 0.5) * uCw)) / (2.0 * D), 0.0, 1.0);
+  trough += uHover * ${R.DENT.toFixed(3)} * uCh * (1.0 - q.x * q.x) * (1.0 - q.y * q.y) / (2.0 * D);
+  vTrough = clamp(trough, 0.0, 1.0);
+
+  float w = uCam - p.z;
+  gl_Position = vec4(p.x / uW * uCam, p.y / uH * uCam, 0.0, w);
 }`;
 
 const FRAG = `
@@ -74,17 +156,34 @@ uniform sampler2D uTex;
 uniform float uDim, uCorner, uHasTex;
 uniform vec2 uSize, uLens;
 varying vec2 vUv;
+varying float vTrough;
 varying float vBulge;
+varying vec3 vNormal;
+varying vec3 vView;
+
+const vec3 LIGHT = vec3(-0.3487, 0.4359, 0.8305); // up-left, towards the viewer
+
 void main() {
   vec2 p = (vUv - 0.5) * uSize;
   vec2 q = abs(p) - (uSize * 0.5 - uCorner);
   float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uCorner;
   float alpha = clamp(0.5 - dist, 0.0, 1.0);
-  // A little lens magnification under the bulge.
-  vec2 tuv = vUv - (vUv - uLens) * vBulge * 0.18;
+
+  vec2 tuv = vUv - (vUv - uLens) * vBulge * 0.12;
   vec3 c = uHasTex > 0.5 ? texture2D(uTex, tuv).rgb : vec3(0.1);
+
+  // The troughs fall into shadow.
+  c = mix(c, vec3(0.059), 0.62 * pow(vTrough, 1.6));
+
+  // Soft diffuse and a tight sheen.
+  vec3 n = normalize(vNormal);
+  if (n.z < 0.0) n = -n;
+  float d = dot(n, LIGHT) * 0.5 + 0.5;
+  c *= 1.0 - 0.14 * (1.0 - d);
+  vec3 h = normalize(LIGHT + normalize(vView));
+  c += pow(max(dot(n, h), 0.0), 48.0) * 0.32;
+
   c *= 1.0 - uDim;
-  c += vBulge * 0.06;
   gl_FragColor = vec4(c * alpha, alpha);
 }`;
 
@@ -121,9 +220,9 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
   }
   gl.useProgram(program);
 
-  // A 72 × 28 grid: enough for smooth bends and a round bulge.
-  const SX = 72;
-  const SY = 28;
+  // A 64 × 32 grid: smooth bends, a round dent and bulge.
+  const SX = 64;
+  const SY = 32;
   const uvs: number[] = [];
   for (let y = 0; y <= SY; y++) for (let x = 0; x <= SX; x++) uvs.push(x / SX, y / SY);
   const idx: number[] = [];
@@ -145,38 +244,20 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
   gl.enableVertexAttribArray(aUv);
   gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
 
-  const U = (name: string) => gl!.getUniformLocation(program, name);
-  const u = {
-    view: U("uView"),
-    p: U("uP"),
-    yShift: U("uYShift"),
-    cw: U("uCw"),
-    ch: U("uCh"),
-    r: U("uR"),
-    spacing: U("uSpacing"),
-    off: U("uOff"),
-    speed: U("uSpeed"),
-    phase: U("uPhase"),
-    dip: U("uDip"),
-    radius: U("uRadius"),
-    time: U("uTime"),
-    mouse: U("uMouse"),
-    lens: U("uLens"),
-    dim: U("uDim"),
-    corner: U("uCorner"),
-    size: U("uSize"),
-    hasTex: U("uHasTex"),
-  };
+  const names = [
+    "uW", "uH", "uCam", "uVel", "uAmt", "uX", "uCw", "uCh", "uTilt", "uHover", "uDip", "uRadius",
+    "uMouse", "uLens", "uDim", "uCorner", "uHasTex", "uSize",
+  ] as const;
+  const u = Object.fromEntries(names.map((n) => [n, gl!.getUniformLocation(program, n)])) as Record<
+    (typeof names)[number],
+    WebGLUniformLocation | null
+  >;
 
   const textures: (WebGLTexture | null)[] = Array.from({ length: count }, () => null);
   let W = 1;
   let H = 1;
 
   gl.disable(gl.DEPTH_TEST);
-  // Cards that curve past the edge would show their back (mirrored); skip it.
-  gl.enable(gl.CULL_FACE);
-  gl.cullFace(gl.BACK);
-  gl.frontFace(gl.CCW);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
@@ -203,31 +284,30 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
       const g = gl!;
       g.clearColor(0, 0, 0, 0);
       g.clear(g.COLOR_BUFFER_BIT);
-      g.uniform2f(u.view, W, H);
-      g.uniform1f(u.p, PERSPECTIVE);
-      g.uniform1f(u.yShift, 1 - 2 * FOCUS_Y);
-      g.uniform1f(u.cw, f.cw);
-      g.uniform1f(u.ch, f.ch);
-      g.uniform1f(u.r, f.R);
-      g.uniform1f(u.spacing, f.spacing);
-      g.uniform1f(u.speed, f.speed);
-      g.uniform1f(u.phase, f.phase);
-      g.uniform1f(u.time, f.time);
-      g.uniform1f(u.radius, 0.36);
-      g.uniform1f(u.corner, 16);
-      g.uniform2f(u.size, f.cw, f.ch);
+      g.uniform1f(u.uW, f.W || W / 2);
+      g.uniform1f(u.uH, f.H || H / 2);
+      g.uniform1f(u.uCam, R.CAM * (f.W || W / 2));
+      g.uniform1f(u.uVel, f.vel);
+      g.uniform1f(u.uAmt, f.amt ?? 1);
+      g.uniform1f(u.uCw, f.cw);
+      g.uniform1f(u.uCh, f.ch);
+      g.uniform1f(u.uTilt, f.tilt);
+      g.uniform1f(u.uRadius, 0.36);
+      g.uniform1f(u.uCorner, 14);
+      g.uniform2f(u.uSize, f.cw, f.ch);
       // Far cards first, so nearer ones paint over them.
       const order = f.cards
         .map((c, i) => [c, i] as const)
         .filter(([c]) => !c.hidden)
-        .sort((a, b) => Math.abs(b[0].off) - Math.abs(a[0].off));
+        .sort((a, b) => Math.abs(b[0].x) - Math.abs(a[0].x));
       for (const [c, i] of order) {
-        g.uniform1f(u.off, c.off);
-        g.uniform1f(u.dim, c.dim);
-        g.uniform1f(u.dip, c.dip);
-        g.uniform2f(u.mouse, c.mouse[0], c.mouse[1]);
-        g.uniform2f(u.lens, c.mouse[0], c.mouse[1]);
-        g.uniform1f(u.hasTex, textures[i] ? 1 : 0);
+        g.uniform1f(u.uX, c.x);
+        g.uniform1f(u.uDim, c.dim);
+        g.uniform1f(u.uHover, c.hover);
+        g.uniform1f(u.uDip, c.dip);
+        g.uniform2f(u.uMouse, c.mouse[0], c.mouse[1]);
+        g.uniform2f(u.uLens, c.mouse[0], c.mouse[1]);
+        g.uniform1f(u.uHasTex, textures[i] ? 1 : 0);
         if (textures[i]) {
           g.activeTexture(g.TEXTURE0);
           g.bindTexture(g.TEXTURE_2D, textures[i]);
@@ -244,20 +324,51 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
   };
 }
 
-/** The same projection as the shader (without the bulge), in stage pixels. */
-export function project(
-  off: number,
-  u: number,
-  v: number,
-  f: { cw: number; ch: number; R: number; spacing: number; W: number; H: number }
-) {
-  const lx = (u - 0.5) * f.cw;
-  const ly = (0.5 - v) * f.ch;
-  const theta = (off * f.spacing + lx) / f.R;
-  const x = f.R * Math.sin(theta);
-  const z = f.R * (1 - Math.cos(theta));
-  const s = PERSPECTIVE / (PERSPECTIVE - z);
-  return { x: f.W / 2 + x * s, y: f.H * FOCUS_Y - ly * s };
+/* ── The same ribbon in JS, for hit areas and the panel animation ─────── */
+
+const shape = (q: number) => Math.sin(Math.PI * q) * Math.exp(-R.TAIL * q * q);
+const shapeSlope = (q: number) =>
+  (Math.PI * Math.cos(Math.PI * q) - 2 * R.TAIL * q * Math.sin(Math.PI * q)) * Math.exp(-R.TAIL * q * q);
+const ramp = (s: number) => {
+  const c = Math.max(-1, Math.min(1, s));
+  return c * (1.5 - 0.5 * c * c);
+};
+const smooth = (a: number, b: number, x: number) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Screen position (stage px, y down) of point (u, v) on the card centred at x. */
+export function project(x: number, u: number, v: number, g: Ribbon) {
+  let px = (u - 0.5) * g.cw;
+  const py0 = (0.5 - v) * g.ch;
+  let pz = 0;
+  // yaw
+  const s0 = Math.sin(g.tilt);
+  const c0 = Math.cos(g.tilt);
+  const yx = px * c0 + pz * s0;
+  pz = -px * s0 + pz * c0;
+  px = yx + x;
+  // ribbon
+  const qw = px / g.W;
+  const vel = g.vel * R.VEL;
+  const amt = g.amt ?? 1;
+  const q = (px / g.W) * R.STRETCH + R.SHIFT;
+  let a = (R.BANK * amt * shapeSlope(q)) / Math.PI;
+  a += R.TWIST * vel * smooth(0.3, 0.9, Math.abs(qw)) * Math.sign(qw);
+  const sa = Math.sin(a);
+  const ca = Math.cos(a);
+  let py = py0 * ca - pz * sa;
+  pz = py0 * sa + pz * ca;
+  pz += -R.DEPTH * amt * g.W * shape(q);
+  py += R.DIAG * amt * px;
+  const m = 1 - smooth(-1, 0.3, qw);
+  py += R.REAR_Y * g.W * vel * m;
+  pz += R.REAR_Z * g.W * vel * m;
+  pz += R.LEAN * amt * g.W * ramp(qw);
+  const cam = R.CAM * g.W;
+  const k = cam / (cam - pz);
+  return { x: g.W + px * k, y: g.H - py * k };
 }
 
 /** Draws a card's artwork and label into a canvas, ready to become a texture. */

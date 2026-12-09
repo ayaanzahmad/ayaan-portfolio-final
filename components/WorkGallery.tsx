@@ -125,7 +125,12 @@ export default function WorkGallery() {
   const geometry = () => {
     const { cw, ch } = sizeRef.current;
     const { W, H } = stageSize.current;
-    return { cw, ch, R: cw * 1.6, spacing: cw * 1.05, W, H };
+    // R and spacing drive the CSS fallback; the rest is the WebGL ribbon.
+    return { cw, ch, R: cw * 1.6, spacing: cw * 1.05, W: W / 2, H: H / 2, step: cw * 1.035 };
+  };
+  const smooth = (a: number, b: number, x: number) => {
+    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
   };
 
   /* ── Physics loop ─────────────────────────────────────── */
@@ -155,28 +160,33 @@ export default function WorkGallery() {
 
     const gl = glRef.current;
     if (gl) {
-      gl.draw({
+      // Cards slide along the ribbon; the ribbon itself stays put.
+      const rib = {
+        W: geo.W,
+        H: geo.H,
         cw,
         ch: geo.ch,
-        R,
-        spacing: geo.spacing,
-        speed,
-        phase: s.x * 2.2,
-        time: s.reduced ? 0 : performance.now() / 1000,
-        cards: offs.map((off, i) => ({
-          off,
-          dim: dimOf(off),
-          hidden: Math.abs(off) > 2.45 || lifted.current === i,
-          dip: i === s.dipIdx ? s.dip : 0,
+        vel: speed,
+        tilt: s.reduced ? 0 : Math.max(-0.32, Math.min(0.32, -s.v * 5)),
+        amt: geo.W < 400 ? 0.45 : 1,
+      };
+      const xs = offs.map((off) => off * geo.step);
+      gl.draw({
+        ...rib,
+        cards: xs.map((x, i) => ({
+          x,
+          dim: smooth(geo.W * 0.95, geo.W * 1.75, Math.abs(x)) * 0.6,
+          hidden: Math.abs(x) > geo.W * 1.9 || lifted.current === i,
+          hover: i === s.dipIdx ? s.dip : 0,
+          dip: i === s.dipIdx ? s.dip * 0.6 : 0,
           mouse: [s.mx, s.my],
         })),
       });
       // Keep each card's invisible link over the card on screen.
-      const g = { ...geo, R };
-      offs.forEach((off, i) => {
+      xs.forEach((x, i) => {
         const el = cardEls.current[i];
         if (!el) return;
-        if (Math.abs(off) > 2.2) {
+        if (Math.abs(x) > geo.W * 1.6) {
           el.style.display = "none";
           return;
         }
@@ -186,7 +196,7 @@ export default function WorkGallery() {
           b = -Infinity;
         for (const uu of [0, 0.25, 0.5, 0.75, 1])
           for (const vv of [0, 1]) {
-            const q = project(off, uu, vv, g);
+            const q = project(x, uu, vv, rib);
             l = Math.min(l, q.x);
             r = Math.max(r, q.x);
             t = Math.min(t, q.y);
@@ -196,7 +206,7 @@ export default function WorkGallery() {
         el.style.transform = `translate(${l.toFixed(1)}px, ${t.toFixed(1)}px)`;
         el.style.width = `${(r - l).toFixed(1)}px`;
         el.style.height = `${(b - t).toFixed(1)}px`;
-        el.style.zIndex = String(10 - Math.round(Math.abs(off) * 2));
+        el.style.zIndex = String(10 - Math.round(Math.abs(offs[i]) * 2));
       });
     } else {
       if (ringRef.current) ringRef.current.style.transform = `translateZ(${R.toFixed(1)}px)`;
@@ -228,7 +238,6 @@ export default function WorkGallery() {
     }
 
     const moving =
-      (!!glRef.current && !s.reduced) || // WebGL cards keep breathing
       !!s.drag ||
       Math.abs(s.target - s.x) > 0.0004 ||
       Math.abs(s.v) > 0.0002 ||
@@ -272,7 +281,7 @@ export default function WorkGallery() {
       // Cards keep the artwork's own shape (16:10) at every size, so the
       // whole image always shows and nothing is cropped.
       const ratio = 0.625;
-      let cw = mobile ? vw * 0.7 : Math.min(680, Math.max(340, vw * 0.38));
+      let cw = mobile ? vw * 0.62 : Math.min(720, Math.max(340, vw * 0.4));
       let ch = cw * ratio;
       const maxH = sh * (mobile ? 0.36 : 0.46);
       if (ch > maxH) {
@@ -374,13 +383,24 @@ export default function WorkGallery() {
 
   // Where is the pointer on the cards? Drives the cursor bulge.
   const hitAt = (sx: number, sy: number) => {
-    const g = geometry();
+    const geo = geometry();
     const s = sim.current;
+    const speed = s.reduced ? 0 : Math.min(Math.abs(s.v) * 16, 1);
+    const g = {
+      W: geo.W,
+      H: geo.H,
+      cw: geo.cw,
+      ch: geo.ch,
+      vel: speed,
+      tilt: s.reduced ? 0 : Math.max(-0.32, Math.min(0.32, -s.v * 5)),
+      amt: geo.W < 400 ? 0.45 : 1,
+    };
     const order = projects
       .map((_, i) => ({ i, off: wrap(i - s.x) }))
-      .filter((c) => Math.abs(c.off) < 2.2 && lifted.current !== c.i)
+      .filter((c) => Math.abs(c.off * geo.step) < geo.W * 1.6 && lifted.current !== c.i)
       .sort((a, b) => Math.abs(a.off) - Math.abs(b.off));
-    for (const { i, off } of order) {
+    for (const { i, off: o } of order) {
+      const off = o * geo.step;
       const x0 = project(off, 0, 0.5, g).x;
       const x1 = project(off, 1, 0.5, g).x;
       if (sx < Math.min(x0, x1) || sx > Math.max(x0, x1)) continue;
@@ -451,7 +471,7 @@ export default function WorkGallery() {
       if (!d) return;
       const dx = e.clientX - d.x0;
       if (Math.abs(dx) > 6) d.moved = true;
-      s.target = d.t0 - dx / (sizeRef.current.cw * 1.07);
+      s.target = d.t0 - dx / (sizeRef.current.cw * 1.035);
       const now = performance.now();
       const dt = Math.max(1, now - d.lastT);
       d.vel = d.vel * 0.6 + ((e.clientX - d.lastX) / dt) * 0.4;
@@ -463,7 +483,7 @@ export default function WorkGallery() {
       const s = sim.current;
       const d = s.drag;
       if (!d) return;
-      const fling = Math.max(-2.5, Math.min(2.5, (-d.vel * 260) / (sizeRef.current.cw * 1.07)));
+      const fling = Math.max(-2.5, Math.min(2.5, (-d.vel * 260) / (sizeRef.current.cw * 1.035)));
       s.target = Math.round(s.target + fling);
       s.lastMoved = d.moved;
       s.drag = null;
@@ -489,7 +509,7 @@ export default function WorkGallery() {
       if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
       e.preventDefault();
       const s = sim.current;
-      s.target += e.deltaX / (sizeRef.current.cw * 1.07);
+      s.target += e.deltaX / (sizeRef.current.cw * 1.035);
       kick();
       if (s.wheelTimer) clearTimeout(s.wheelTimer);
       s.wheelTimer = setTimeout(() => {
@@ -530,9 +550,10 @@ export default function WorkGallery() {
 
   const cardRect = (i: number): DOMRect | null => {
     if (glRef.current) {
-      const g = { ...geometry() };
-      const off = wrap(i - sim.current.target);
-      if (Math.abs(off) > 2.2) return null;
+      const geo = geometry();
+      const g = { W: geo.W, H: geo.H, cw: geo.cw, ch: geo.ch, vel: 0, tilt: 0, amt: geo.W < 400 ? 0.45 : 1 };
+      const off = wrap(i - sim.current.target) * geo.step;
+      if (Math.abs(off) > geo.W * 1.6) return null;
       const stage = stageRef.current!.getBoundingClientRect();
       let l = Infinity,
         t = Infinity,
