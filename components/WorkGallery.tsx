@@ -125,6 +125,10 @@ export default function WorkGallery() {
     myT: 0.5,
     bvx: 0,
     bvy: 0,
+    // Each card keeps its own ball: where it rests and how far it has sunk,
+    // so leaving one card lets it rise while the next one sinks.
+    balls: projects.map(() => ({ d: 0, x: 0.5, y: 0.5 })),
+    onCard: 0, // 0..1: is the cursor over a card (vs the space behind)
     // the cursor field (stage px, top-left origin), on a spring
     fx: 0,
     fy: 0,
@@ -192,18 +196,32 @@ export default function WorkGallery() {
     s.v += (v - s.v) * 0.25;
     s.hover += (s.hoverT - s.hover) * 0.14;
     s.dip += (s.dipT - s.dip) * 0.08;
-    // The ball has weight: it follows the cursor on a soft spring.
-    s.bvx = (s.bvx + (s.mxT - s.mx) * 0.1) * 0.72;
-    s.bvy = (s.bvy + (s.myT - s.my) * 0.1) * 0.72;
-    s.mx += s.bvx;
-    s.my += s.bvy;
+    // The ball has weight but no bounce: it glides after the cursor and
+    // settles, like something heavy rolling over cloth.
+    s.mx += (s.mxT - s.mx) * 0.1;
+    s.my += (s.myT - s.my) * 0.1;
+    let ballsMoving = false;
+    s.balls.forEach((b, i) => {
+      const here = i === s.dipIdx && s.dipT > 0;
+      b.d += ((here ? 1 : 0) - b.d) * (here ? 0.07 : 0.05);
+      if (here) {
+        b.x = s.mx;
+        b.y = s.my;
+      }
+      if (b.d > 0.002 && b.d < 0.998) ballsMoving = true;
+    });
+    s.onCard += ((s.dipT > 0 ? 1 : 0) - s.onCard) * 0.08;
 
     // The cursor field rides a spring: it lags, overshoots a touch and
     // settles, which is what makes the surface feel like cloth.
-    s.fvx = (s.fvx + (s.ftx - s.fx) * 0.09) * 0.78;
-    s.fvy = (s.fvy + (s.fty - s.fy) * 0.09) * 0.78;
-    s.fx += s.fvx;
-    s.fy += s.fvy;
+    // The space behind is further away, so it follows more slowly than the
+    // card surface, and smoothly, without overshoot.
+    const nfx = s.fx + (s.ftx - s.fx) * 0.06;
+    const nfy = s.fy + (s.fty - s.fy) * 0.06;
+    s.fvx = nfx - s.fx;
+    s.fvy = nfy - s.fy;
+    s.fx = nfx;
+    s.fy = nfy;
     const fspeed = Math.hypot(s.fvx, s.fvy);
     s.energy += (Math.min(1, fspeed / 22) - s.energy) * 0.08;
     s.fon += (s.fonT - s.fon) * 0.06;
@@ -213,7 +231,9 @@ export default function WorkGallery() {
     fld.y = geo.H - s.fy;
     fld.vx = s.reduced ? 0 : s.fvx;
     fld.vy = s.reduced ? 0 : s.fvy;
-    fld.on = s.reduced ? 0 : s.fon;
+    // Only the background answers here: while the cursor is on a card, the
+    // card takes it and the space behind stays still.
+    fld.on = s.reduced ? 0 : s.fon * (1 - s.onCard);
     fld.energy = s.energy;
     fld.radius = Math.min(190, Math.max(110, geo.W * 0.24));
     fld.time = now / 1000;
@@ -258,9 +278,9 @@ export default function WorkGallery() {
           x,
           dim: smooth(geo.W * 0.95, geo.W * 1.75, Math.abs(x)) * 0.6,
           hidden: Math.abs(x) > geo.W * 1.9 || lifted.current === i,
-          hover: i === s.dipIdx ? s.dip : 0,
+          hover: s.balls[i].d,
           dip: 0,
-          mouse: [s.mx, s.my],
+          mouse: [s.balls[i].x, s.balls[i].y],
         })),
       });
       // Keep each card's invisible link over the card on screen.
@@ -329,7 +349,8 @@ export default function WorkGallery() {
       Math.abs(s.hoverT - s.hover) > 0.002 ||
       Math.abs(s.dipT - s.dip) > 0.002 ||
       Math.abs(s.mxT - s.mx) + Math.abs(s.myT - s.my) > 0.002 ||
-      Math.abs(s.bvx) + Math.abs(s.bvy) > 0.0005;
+      ballsMoving ||
+      Math.abs((s.dipT > 0 ? 1 : 0) - s.onCard) > 0.002;
     if (moving) s.raf = requestAnimationFrame(() => frameRef.current());
     else if (liveFaces && !document.hidden) {
       // Phones: nothing else is moving, so just tick the faces gently.
@@ -555,10 +576,13 @@ export default function WorkGallery() {
     if (hit) {
       if (hit.i !== s.dipIdx) {
         s.dipIdx = hit.i;
-        s.dip = 0;
         s.mx = hit.u;
         s.my = hit.v;
-        s.bvx = s.bvy = 0;
+        // A fresh ball lands where the cursor enters, not where it left last time.
+        if (s.balls[hit.i].d < 0.05) {
+          s.balls[hit.i].x = hit.u;
+          s.balls[hit.i].y = hit.v;
+        }
       }
       s.mxT = hit.u;
       s.myT = hit.v;

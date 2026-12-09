@@ -79,8 +79,8 @@ export const RIBBON = {
   REAR_Z: 0.2, // ...and brings it nearer
   TWIST: 1.8, // speed wrings the edges
   BALL: 0.1, // how deep the ball sinks the fabric, × card height
-  BALL_R: 0.13, // the ball's contact radius, × card height
-  SAG: 0.25, // share of the depth in the broad sag around the well
+  BALL_R: 0.17, // the ball's contact radius, × card height
+  SAG: 0.42, // share of the depth in the broad sag around the well
   VEL: 0.3, // how much of the 0..1 speed the ribbon feels
 };
 
@@ -117,34 +117,16 @@ vec3 ribbon(vec3 p) {
 }
 `;
 
-// The cursor's field, in screen px from the centre (y up). Shared with the
-// starfield, which applies the same function in JS (see warpPoint).
-const WARP = `
-vec2 warp(vec2 s) {
-  if (uField2.x < 0.001) return s;
-  vec2 d = s - uField.xy;
-  float r = uField2.z;
-  float g = exp(-dot(d, d) / (r * r));
-  float l = length(d) + 0.0001;
-  s += d * g * 0.1 * uField2.x;                        // swell, like a lens
-  s += uField.zw * vec2(1.0, -1.0) * g * 2.2 * uField2.x; // dragged along like cloth
-  s += d / l * sin(l * 0.045 - uTime * 6.0) * exp(-l / (r * 1.4)) * 6.0 * uField2.y * uField2.x; // ripple
-  return s;
-}`;
-
 const VERT = `
 attribute vec2 aUv;
 uniform float uX, uCw, uCh, uTilt, uHover, uDip, uRadius, uTime;
 uniform vec2 uMouse;
-uniform vec4 uField;  // cursor x, y (px from centre, y up), velocity x, y
-uniform vec3 uField2; // presence, energy, radius
 varying vec2 vUv;
 varying float vTrough;
 varying float vBulge;
 varying vec3 vNormal;
 varying vec3 vView;
 ${CHUNK}
-${WARP}
 
 // A ball resting on fabric: a soft round well under it, plus a broad, shallow
 // sag where the cloth is pulled towards it. Pinned at the edges, as a card's
@@ -154,7 +136,10 @@ float well(vec2 uv) {
   vec2 d = (uv - uMouse) * vec2(uCw / uCh, 1.0);
   float r2 = dot(d, d);
   float rb = ${R.BALL_R.toFixed(3)};
-  float w = (1.0 - ${R.SAG.toFixed(3)}) * exp(-r2 / (rb * rb)) + ${R.SAG.toFixed(3)} * exp(-r2 / (9.0 * rb * rb));
+  // Softer than a gaussian at the rim (1 / (1 + r²)² falls off gently), plus a
+  // wide sag, so the whole cloth eases down towards the ball.
+  float core = 1.0 / ((1.0 + r2 / (rb * rb)) * (1.0 + r2 / (rb * rb)));
+  float w = (1.0 - ${R.SAG.toFixed(3)}) * core + ${R.SAG.toFixed(3)} * exp(-r2 / (12.0 * rb * rb));
   vec2 q = uv * 2.0 - 1.0;
   float pin = sqrt(max((1.0 - q.x * q.x) * (1.0 - q.y * q.y), 0.0));
   return w * pin * uHover;
@@ -184,8 +169,9 @@ void main() {
   vTrough = clamp(trough, 0.0, 1.0);
 
   float w = uCam - p.z;
-  vec2 sp = warp(p.xy * uCam / w);
-  gl_Position = vec4(sp.x / uW * w, sp.y / uH * w, 0.0, w);
+  // The cursor's space warp belongs to the background; cards sit in front of
+  // it and only answer their own ball (see well()).
+  gl_Position = vec4(p.x / uW * uCam, p.y / uH * uCam, 0.0, w);
 }`;
 
 const FRAG = `
@@ -285,7 +271,7 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
   gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 0, 0);
 
   const names = [
-    "uW", "uH", "uCam", "uVel", "uAmt", "uX", "uCw", "uCh", "uTilt", "uHover", "uDip", "uRadius", "uTime", "uField", "uField2",
+    "uW", "uH", "uCam", "uVel", "uAmt", "uX", "uCw", "uCh", "uTilt", "uHover", "uDip", "uRadius", "uTime",
     "uMouse", "uLens", "uDim", "uCorner", "uHasTex", "uSize",
   ] as const;
   const u = Object.fromEntries(names.map((n) => [n, gl!.getUniformLocation(program, n)])) as Record<
@@ -340,8 +326,6 @@ export function createRenderer(canvas: HTMLCanvasElement, count: number): Render
       g.uniform1f(u.uVel, f.vel);
       g.uniform1f(u.uAmt, f.amt ?? 1);
       g.uniform1f(u.uTime, f.field.time);
-      g.uniform4f(u.uField, f.field.x, f.field.y, f.field.vx, f.field.vy);
-      g.uniform3f(u.uField2, f.field.on, f.field.energy, f.field.radius);
       g.uniform1f(u.uCw, f.cw);
       g.uniform1f(u.uCh, f.ch);
       g.uniform1f(u.uTilt, f.tilt);
@@ -424,7 +408,7 @@ export function project(x: number, u: number, v: number, g: Ribbon) {
   return { x: g.W + px * k, y: g.H - py * k };
 }
 
-/** The cursor field in JS, for the starfield and floor (same maths as WARP). */
+/** The cursor field: warps the space behind the cards (stars and floor). */
 export function warpPoint(x: number, y: number, f: Field): [number, number] {
   if (f.on < 0.001) return [x, y];
   const dx = x - f.x;
