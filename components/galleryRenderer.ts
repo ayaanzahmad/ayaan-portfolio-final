@@ -13,8 +13,9 @@
  *
  *   Speed adds a "rear-up": the left half lifts and comes nearer, and the
  *   ribbon wrings at its edges. Each card also yaws a little against the
- *   direction of travel. Hovering presses a soft dome-shaped dent into a card,
- *   and a smaller bulge follows the cursor.
+ *   direction of travel. The cursor is a heavy ball resting on the card: the
+ *   fabric sinks into a soft, shallow well under it, pinned at the card's
+ *   edges, and the well follows the cursor with a little weight.
  *
  *   Shading sells the depth: the troughs of the S darken towards black, and a
  *   tight specular sheen moves across the surface as its normals turn.
@@ -77,8 +78,9 @@ export const RIBBON = {
   REAR_Y: 0.1, // speed lifts the left side...
   REAR_Z: 0.2, // ...and brings it nearer
   TWIST: 1.8, // speed wrings the edges
-  DENT: 0.1, // hover dent depth, × card height
-  BULGE: 0.18, // cursor bulge, × card height
+  BALL: 0.1, // how deep the ball sinks the fabric, × card height
+  BALL_R: 0.13, // the ball's contact radius, × card height
+  SAG: 0.25, // share of the depth in the broad sag around the well
   VEL: 0.3, // how much of the 0..1 speed the ribbon feels
 };
 
@@ -124,9 +126,9 @@ vec2 warp(vec2 s) {
   float r = uField2.z;
   float g = exp(-dot(d, d) / (r * r));
   float l = length(d) + 0.0001;
-  s += d * g * 0.16 * uField2.x;                       // swell, like a lens
+  s += d * g * 0.1 * uField2.x;                        // swell, like a lens
   s += uField.zw * vec2(1.0, -1.0) * g * 2.2 * uField2.x; // dragged along like cloth
-  s += d / l * sin(l * 0.045 - uTime * 6.0) * exp(-l / (r * 1.4)) * 9.0 * uField2.y * uField2.x; // ripple
+  s += d / l * sin(l * 0.045 - uTime * 6.0) * exp(-l / (r * 1.4)) * 6.0 * uField2.y * uField2.x; // ripple
   return s;
 }`;
 
@@ -144,18 +146,23 @@ varying vec3 vView;
 ${CHUNK}
 ${WARP}
 
+// A ball resting on fabric: a soft round well under it, plus a broad, shallow
+// sag where the cloth is pulled towards it. Pinned at the edges, as a card's
+// frame would hold it. 0 everywhere when the cursor is off the card.
+float well(vec2 uv) {
+  if (uHover < 0.001) return 0.0;
+  vec2 d = (uv - uMouse) * vec2(uCw / uCh, 1.0);
+  float r2 = dot(d, d);
+  float rb = ${R.BALL_R.toFixed(3)};
+  float w = (1.0 - ${R.SAG.toFixed(3)}) * exp(-r2 / (rb * rb)) + ${R.SAG.toFixed(3)} * exp(-r2 / (9.0 * rb * rb));
+  vec2 q = uv * 2.0 - 1.0;
+  float pin = sqrt(max((1.0 - q.x * q.x) * (1.0 - q.y * q.y), 0.0));
+  return w * pin * uHover;
+}
+
 vec3 place(vec2 uv) {
   vec3 p = vec3((uv.x - 0.5) * uCw, (0.5 - uv.y) * uCh, 0.0);
-  // The hover dent: zero along every edge, deepest in the middle.
-  vec2 q = uv * 2.0 - 1.0;
-  float dome = (1.0 - q.x * q.x) * (1.0 - q.y * q.y);
-  p.z -= uHover * ${R.DENT.toFixed(3)} * uCh * dome;
-  // The bulge that follows the cursor.
-  vec2 d = (uv - uMouse) * vec2(uCw / uCh, 1.0);
-  float dd = length(d);
-  p.z += exp(-dd * dd / (uRadius * uRadius)) * uDip * ${R.BULGE.toFixed(3)} * uCh;
-  // Fabric: a ripple rings out from the cursor and dies away, driven by speed.
-  p.z += sin(dd * 26.0 - uTime * 7.0) * exp(-dd * 4.5) * uDip * (0.25 + uField2.y) * 0.05 * uCh;
+  p.z -= well(uv) * ${R.BALL.toFixed(3)} * uCh;
   // A yaw against the direction of travel.
   float s = sin(uTilt), c = cos(uTilt);
   p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c);
@@ -171,12 +178,9 @@ void main() {
   vNormal = normalize(cross(px - p, p - py));
   vView = normalize(vec3(0.0, 0.0, uCam) - p);
 
-  vec2 d = (aUv - uMouse) * vec2(uCw / uCh, 1.0);
-  vBulge = exp(-dot(d, d) / (uRadius * uRadius)) * uDip;
-  vec2 q = aUv * 2.0 - 1.0;
+  vBulge = well(aUv);
   float D = max(${R.DEPTH.toFixed(3)} * uAmt * uW, 1.0);
   float trough = clamp((D - ribbonZ(uX + (aUv.x - 0.5) * uCw)) / (2.0 * D), 0.0, 1.0);
-  trough += uHover * ${R.DENT.toFixed(3)} * uCh * (1.0 - q.x * q.x) * (1.0 - q.y * q.y) / (2.0 * D);
   vTrough = clamp(trough, 0.0, 1.0);
 
   float w = uCam - p.z;
@@ -203,7 +207,8 @@ void main() {
   float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uCorner;
   float alpha = clamp(0.5 - dist, 0.0, 1.0);
 
-  vec2 tuv = vUv - (vUv - uLens) * vBulge * 0.12;
+  // The cloth stretches into the well a touch, and the well sits in shade.
+  vec2 tuv = vUv + (vUv - uLens) * vBulge * 0.05;
   vec3 c = uHasTex > 0.5 ? texture2D(uTex, tuv).rgb : vec3(0.1);
 
   // The troughs fall into shadow.
@@ -217,6 +222,7 @@ void main() {
   vec3 h = normalize(LIGHT + normalize(vView));
   c += pow(max(dot(n, h), 0.0), 48.0) * 0.32;
 
+  c *= 1.0 - 0.26 * vBulge;
   c *= 1.0 - uDim;
   gl_FragColor = vec4(c * alpha, alpha);
 }`;
@@ -426,10 +432,10 @@ export function warpPoint(x: number, y: number, f: Field): [number, number] {
   const r = f.radius;
   const g = Math.exp(-(dx * dx + dy * dy) / (r * r));
   const l = Math.hypot(dx, dy) + 0.0001;
-  const rip = Math.sin(l * 0.045 - f.time * 6) * Math.exp(-l / (r * 1.4)) * 9 * f.energy * f.on;
+  const rip = Math.sin(l * 0.045 - f.time * 6) * Math.exp(-l / (r * 1.4)) * 6 * f.energy * f.on;
   return [
-    x + dx * g * 0.16 * f.on + f.vx * g * 2.2 * f.on + (dx / l) * rip,
-    y + dy * g * 0.16 * f.on - f.vy * g * 2.2 * f.on + (dy / l) * rip,
+    x + dx * g * 0.1 * f.on + f.vx * g * 2.2 * f.on + (dx / l) * rip,
+    y + dy * g * 0.1 * f.on - f.vy * g * 2.2 * f.on + (dy / l) * rip,
   ];
 }
 

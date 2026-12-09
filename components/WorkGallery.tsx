@@ -123,6 +123,8 @@ export default function WorkGallery() {
     my: 0.5,
     mxT: 0.5,
     myT: 0.5,
+    bvx: 0,
+    bvy: 0,
     // the cursor field (stage px, top-left origin), on a spring
     fx: 0,
     fy: 0,
@@ -189,9 +191,12 @@ export default function WorkGallery() {
     s.prevX = s.x;
     s.v += (v - s.v) * 0.25;
     s.hover += (s.hoverT - s.hover) * 0.14;
-    s.dip += (s.dipT - s.dip) * 0.09;
-    s.mx += (s.mxT - s.mx) * 0.16;
-    s.my += (s.myT - s.my) * 0.16;
+    s.dip += (s.dipT - s.dip) * 0.08;
+    // The ball has weight: it follows the cursor on a soft spring.
+    s.bvx = (s.bvx + (s.mxT - s.mx) * 0.1) * 0.72;
+    s.bvy = (s.bvy + (s.myT - s.my) * 0.1) * 0.72;
+    s.mx += s.bvx;
+    s.my += s.bvy;
 
     // The cursor field rides a spring: it lags, overshoots a touch and
     // settles, which is what makes the surface feel like cloth.
@@ -210,7 +215,7 @@ export default function WorkGallery() {
     fld.vy = s.reduced ? 0 : s.fvy;
     fld.on = s.reduced ? 0 : s.fon;
     fld.energy = s.energy;
-    fld.radius = Math.min(260, Math.max(140, geo.W * 0.32));
+    fld.radius = Math.min(190, Math.max(110, geo.W * 0.24));
     fld.time = now / 1000;
 
     const speed = s.reduced ? 0 : Math.min(Math.abs(s.v) * 16, 1);
@@ -254,7 +259,7 @@ export default function WorkGallery() {
           dim: smooth(geo.W * 0.95, geo.W * 1.75, Math.abs(x)) * 0.6,
           hidden: Math.abs(x) > geo.W * 1.9 || lifted.current === i,
           hover: i === s.dipIdx ? s.dip : 0,
-          dip: i === s.dipIdx ? s.dip * 0.6 : 0,
+          dip: 0,
           mouse: [s.mx, s.my],
         })),
       });
@@ -323,7 +328,8 @@ export default function WorkGallery() {
       Math.abs(s.v) > 0.0002 ||
       Math.abs(s.hoverT - s.hover) > 0.002 ||
       Math.abs(s.dipT - s.dip) > 0.002 ||
-      Math.abs(s.mxT - s.mx) + Math.abs(s.myT - s.my) > 0.002;
+      Math.abs(s.mxT - s.mx) + Math.abs(s.myT - s.my) > 0.002 ||
+      Math.abs(s.bvx) + Math.abs(s.bvy) > 0.0005;
     if (moving) s.raf = requestAnimationFrame(() => frameRef.current());
     else if (liveFaces && !document.hidden) {
       // Phones: nothing else is moving, so just tick the faces gently.
@@ -552,6 +558,7 @@ export default function WorkGallery() {
         s.dip = 0;
         s.mx = hit.u;
         s.my = hit.v;
+        s.bvx = s.bvy = 0;
       }
       s.mxT = hit.u;
       s.myT = hit.v;
